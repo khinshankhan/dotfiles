@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/khinshankhan/boswell/session"
 )
@@ -119,13 +120,13 @@ func (l *listModel) move(delta, height int) {
 	l.scrollIntoView(height)
 }
 
-// rowHeight is how many screen lines one row takes: search results carry a
-// snippet on a second line.
+// rowHeight is how many screen lines one row takes: a title and a line of
+// details, plus a snippet for search results, and a blank spacer.
 func (l listModel) rowHeight() int {
 	if l.hits != nil {
-		return 2
+		return 4
 	}
-	return 1
+	return 3
 }
 
 func (l *listModel) scrollIntoView(height int) {
@@ -180,6 +181,7 @@ func (l *listModel) cycleSource() {
 // of rows on screen. It returns a query when the person submitted a
 // content search.
 func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) {
+	page := max(1, bodyHeight/l.rowHeight())
 	if l.mode == inputSearch {
 		switch msg.String() {
 		case "enter":
@@ -238,13 +240,13 @@ func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) 
 	case "down", "j":
 		l.move(1, bodyHeight)
 	case "pgup", "ctrl+b":
-		l.move(-bodyHeight, bodyHeight)
+		l.move(-page, bodyHeight)
 	case "pgdown", "ctrl+f":
-		l.move(bodyHeight, bodyHeight)
+		l.move(page, bodyHeight)
 	case "ctrl+u":
-		l.move(-bodyHeight/2, bodyHeight)
+		l.move(-page/2, bodyHeight)
 	case "ctrl+d":
-		l.move(bodyHeight/2, bodyHeight)
+		l.move(page/2, bodyHeight)
 	case "home", "g":
 		l.cursor, l.offset = 0, 0
 	case "end", "G":
@@ -279,47 +281,59 @@ func (l listModel) viewRows(width, bodyHeight int) []string {
 	if len(l.rows) == 0 {
 		return []string{styleDim.Render("no sessions match")}
 	}
-	const dateW, srcW = 12, 6
-	cwdW := min(34, max(12, width/4))
-	titleW := max(10, width-2-dateW-srcW-cwdW-6)
-
+	const ageW, srcW = 9, 6
 	terms := session.Terms(l.query)
 	var out []string
 	for i := l.offset; i < len(l.rows) && len(out) < bodyHeight; i++ {
 		in := l.rows[i].info
-		cursor := "  "
-		title := styleDim.Render(fit(in.Title, titleW))
+		marker, title := "  ", lipgloss.NewStyle().Render(fit(in.Title, width-4))
 		if i == l.cursor {
-			cursor = styleAccent.Render("> ")
-			title = styleSelected.Render(fit(in.Title, titleW))
+			marker = styleAccent.Render("> ")
+			title = styleSelected.Render(fit(in.Title, width-4))
 		}
-		out = append(out, cursor+
-			styleDim.Render(fit(formatWhen(in.Modified), dateW))+"  "+
+		out = append(out, marker+title)
+
+		pathW := max(10, width-4-srcW-ageW-4)
+		out = append(out, marker+
 			sourceStyle(in.Source).Render(fit(string(in.Source), srcW))+"  "+
-			styleDim.Render(fitTail(l.shortCWD(in.CWD), cwdW))+"  "+
-			title)
-		if h := l.rows[i].hit; h != nil && len(out) < bodyHeight {
+			styleDim.Render(fit(formatAge(in.Modified), ageW))+"  "+
+			styleDim.Render(fitTail(l.shortCWD(in.CWD), pathW)))
+
+		if h := l.rows[i].hit; h != nil {
 			count := ""
-			if h.Count > 1 {
-				count = styleDim.Render(fmt.Sprintf("  (%d matches)", h.Count))
+			switch {
+			case h.Conversation > 1:
+				count = fmt.Sprintf("  (%d messages)", h.Conversation)
+			case h.Conversation == 0:
+				count = "  (tool output only)"
 			}
-			out = append(out, "    "+highlight(ansi.Truncate(h.Snippet, max(10, width-20), "..."), terms, styleDim, styleMatch)+count)
+			snippet := ansi.Truncate(h.Snippet, max(10, width-4-ansi.StringWidth(count)), "...")
+			out = append(out, "  "+styleDim.Render("| ")+highlight(snippet, terms, styleDim, styleMatch)+styleDim.Render(count))
 		}
+		out = append(out, "")
+	}
+	if len(out) > bodyHeight {
+		out = out[:bodyHeight]
 	}
 	return out
 }
 
-// formatWhen is a short, fixed-width-friendly timestamp.
-func formatWhen(t time.Time) string {
-	t = t.Local()
-	now := time.Now()
+// formatAge is how long ago t was, coarse enough to scan down a column.
+func formatAge(t time.Time) string {
+	d := time.Since(t)
 	switch {
-	case t.YearDay() == now.YearDay() && t.Year() == now.Year():
-		return "today " + t.Format("15:04")
-	case now.Sub(t) < 180*24*time.Hour:
-		return t.Format("Jan _2 15:04")
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
+	case d < 14*24*time.Hour:
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	case d < 365*24*time.Hour:
+		return t.Local().Format("Jan _2")
 	}
-	return t.Format("2006-01-02")
+	return t.Local().Format("2006-01-02")
 }
 
 func (l listModel) status() string {
