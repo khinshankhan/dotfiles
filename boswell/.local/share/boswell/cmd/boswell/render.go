@@ -12,9 +12,9 @@ import (
 type toolMode int
 
 const (
-	toolsShort toolMode = iota // the call on one line, the first lines of output
-	toolsFull                  // everything
-	toolsHidden                // conversation only
+	toolsShort  toolMode = iota // the call on one line, the first lines of output
+	toolsFull                   // everything
+	toolsHidden                 // conversation only
 )
 
 func (t toolMode) String() string {
