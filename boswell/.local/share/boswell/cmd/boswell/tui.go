@@ -112,12 +112,11 @@ func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) updateViewer(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch msg.String() {
-	case "q", "esc", "backspace", "left", "h":
+	status, cmd, back := m.viewer.update(msg, m.bodyHeight())
+	if back {
 		m.viewer = nil
 		return m, nil
 	}
-	status, cmd := m.viewer.update(msg, m.bodyHeight())
 	m.status = status
 	return m, cmd
 }
@@ -127,7 +126,11 @@ func (m model) View() tea.View {
 	var body []string
 	if m.viewer != nil {
 		b.WriteString(m.viewer.header() + "\n")
-		b.WriteString(styleDim.Render(m.viewer.position(m.bodyHeight())) + "\n")
+		if s := m.viewer.searchStatus(); s != "" {
+			b.WriteString(s + "\n")
+		} else {
+			b.WriteString(styleDim.Render(m.viewer.position(m.bodyHeight())) + "\n")
+		}
 		body = m.viewer.viewLines(m.bodyHeight())
 	} else {
 		b.WriteString(styleTitle.Render("boswell") + "  " + styleDim.Render(m.list.status()) + "\n")
@@ -162,7 +165,10 @@ func (m model) footer() string {
 		return styleStatus.Render(m.status)
 	}
 	if m.viewer != nil {
-		return "j/k scroll  space/b page  [/] prompt  t tools  T thinking  m context  q back"
+		if m.viewer.searching {
+			return "type to search  enter keep  esc cancel"
+		}
+		return "j/k scroll  / search  [/] prompt  t tools  T thinking  m context  y copy  q back"
 	}
 	if m.list.mode == inputFilter {
 		return "type to filter  enter keep  esc clear"
