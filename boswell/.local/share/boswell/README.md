@@ -1,0 +1,68 @@
+# boswell
+
+Browse and search your old Claude Code, Codex and pi sessions from one
+terminal UI.
+
+```
+make install      # puts boswell in ~/.local/bin (PREFIX=... to change)
+boswell           # open the browser
+```
+
+Sessions are read in place from each agent's own log directory
+(`~/.claude/projects`, `~/.codex/sessions`, `~/.pi/agent/sessions`), honoring
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `PI_CODING_AGENT_DIR`. Nothing is
+copied or modified.
+
+## The browser
+
+The list shows every session, newest first, with the agent, the directory it
+ran in and its title.
+
+| key           | action                                              |
+| ------------- | --------------------------------------------------- |
+| `j` `k`       | move (arrows, `ctrl-d`/`ctrl-u`, `g`/`G` also work) |
+| `enter`       | open the session                                    |
+| `/`           | filter by agent, directory and title as you type    |
+| `s`           | search the contents of every session                |
+| `tab`         | cycle claude, codex, pi, all                        |
+| `r`           | print and copy the command that resumes the session |
+| `esc`         | clear the filter or search                          |
+| `q`           | quit                                                |
+
+`s` takes words that must all appear (case-insensitive). The list narrows to
+matching sessions with a snippet under each, and opening one jumps to the
+first match.
+
+In an open transcript:
+
+| key           | action                                              |
+| ------------- | --------------------------------------------------- |
+| `j` `k` `space` `b` | scroll                                        |
+| `[` `]`       | previous and next prompt of yours                   |
+| `/`           | search the transcript; `n` and `N` step through     |
+| `t`           | tool output: short, full, hidden                    |
+| `T`           | show or hide thinking                               |
+| `m`           | show or hide injected context (AGENTS.md and such)  |
+| `y` `Y`       | copy the message at the top, or the whole transcript|
+| `r`           | print and copy the resume command                   |
+| `q` `esc`     | back to the list                                    |
+
+`r` ends boswell and prints something like
+`cd ~/code/app && claude --resume <id>`, also copied to the clipboard.
+
+## From the shell
+
+```
+boswell ls [-n N] [-a AGENT]            list sessions
+boswell search [-n N] [-a AGENT] words  sessions whose text has every word
+boswell cat <path>                      one session as plain text
+```
+
+## Development
+
+```
+make build        # bin/boswell
+make run          # build and launch (ARGS="ls" to pass arguments)
+make check        # gofmt, go vet, go test
+make cross        # prove the cgo-free build on linux and darwin
+```
