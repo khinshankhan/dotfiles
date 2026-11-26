@@ -19,13 +19,15 @@ var (
 	styleStatus   = lipgloss.NewStyle().Foreground(lipgloss.Color("179"))
 	styleError    = lipgloss.NewStyle().Foreground(lipgloss.Color("203"))
 
-	styleUser     = lipgloss.NewStyle().Foreground(lipgloss.Color("114")).Bold(true)
-	styleThinking = lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Italic(true)
-	styleTool     = lipgloss.NewStyle().Foreground(lipgloss.Color("110"))
-	styleToolOut  = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
-	styleMeta     = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
-	styleRule     = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
-	styleFold     = lipgloss.NewStyle().Foreground(lipgloss.Color("241")).Italic(true)
+	styleUser       = lipgloss.NewStyle().Foreground(lipgloss.Color("114")).Bold(true)
+	styleThinking   = lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Italic(true)
+	styleTool       = lipgloss.NewStyle().Foreground(lipgloss.Color("110"))
+	styleToolOut    = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
+	styleMeta       = lipgloss.NewStyle().Foreground(lipgloss.Color("241"))
+	styleRule       = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
+	styleCode       = lipgloss.NewStyle().Foreground(lipgloss.Color("180"))
+	styleCodeInline = lipgloss.NewStyle().Foreground(lipgloss.Color("180"))
+	styleFold       = lipgloss.NewStyle().Foreground(lipgloss.Color("241")).Italic(true)
 )
 
 // sourceStyle colors an agent's name so sessions are told apart at a glance.

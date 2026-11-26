@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/khinshankhan/boswell/session"
 )
 
@@ -160,27 +161,33 @@ func (m model) updateViewer(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) View() tea.View {
-	var b strings.Builder
+	var top [2]string
 	var body []string
 	if m.viewer != nil {
-		b.WriteString(m.viewer.header() + "\n")
+		top[0] = m.viewer.header()
 		if s := m.viewer.searchStatus(); s != "" {
-			b.WriteString(s + "\n")
+			top[1] = s
 		} else {
-			b.WriteString(m.viewer.details(m.bodyHeight()) + "\n")
+			top[1] = m.viewer.details(m.bodyHeight())
 		}
 		body = m.viewer.viewLines(m.bodyHeight())
 	} else {
-		b.WriteString(styleTitle.Render("boswell") + "  " + m.list.tabBar() + "\n")
-		b.WriteString(m.inputLine() + "\n")
+		top[0] = styleTitle.Render("boswell") + "  " + m.list.tabBar()
+		top[1] = m.inputLine()
 		body = m.list.viewRows(m.width, m.bodyHeight())
 	}
 	for len(body) < m.bodyHeight() {
 		body = append(body, "")
 	}
-	b.WriteString(strings.Join(body, "\n") + "\n")
-	b.WriteString(styleDim.Render(m.footer()))
-	v := tea.NewView(b.String())
+	lines := append(top[:], body...)
+	lines = append(lines, styleDim.Render(m.footer()))
+	// Clip every row to the window so a narrow terminal never wraps one.
+	for i, l := range lines {
+		if m.width > 0 {
+			lines[i] = ansi.Truncate(l, m.width, "")
+		}
+	}
+	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	v.WindowTitle = "boswell"
 	return v
@@ -208,7 +215,7 @@ func (m model) footer() string {
 		if m.viewer.searching {
 			return "type to search  enter keep  esc cancel"
 		}
-		return "j/k scroll  / search  [/] prompt  t tools  T thinking  m context  y copy  r resume  q back"
+		return "j/k scroll  / search  [/] prompt  t tools  T think  m context  o image  y copy  r resume  q back"
 	}
 	switch m.list.mode {
 	case inputFilter:

@@ -43,6 +43,7 @@ In an open transcript:
 | `t`           | tool output: short, full, hidden                    |
 | `T`           | show or hide thinking                               |
 | `m`           | show or hide injected context (AGENTS.md and such)  |
+| `o`           | open the images on screen in the system viewer      |
 | `y` `Y`       | copy the message at the top, or the whole transcript|
 | `r`           | print and copy the resume command                   |
 | `q` `esc`     | back to the list                                    |

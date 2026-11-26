@@ -81,3 +81,54 @@ func stripANSI(s string) string {
 	}
 	return b.String()
 }
+
+func TestInlineStripsMarkersAndKeepsSpans(t *testing.T) {
+	text, spans := inline("a **bold** and `code` x")
+	if text != "a bold and code x" {
+		t.Fatalf("text = %q", text)
+	}
+	if len(spans) != 2 || text[spans[0].start:spans[0].end] != "bold" || spans[0].attr != attrBold ||
+		text[spans[1].start:spans[1].end] != "code" || spans[1].attr != attrCode {
+		t.Errorf("spans = %+v", spans)
+	}
+	if got, _ := inline("2 ** 3 and a lone ` tick"); got != "2 ** 3 and a lone ` tick" {
+		t.Errorf("unpaired markers changed: %q", got)
+	}
+}
+
+func TestMarkdownHangsBulletsAndDropsFences(t *testing.T) {
+	lines := markdown("- a long bullet that has to wrap onto a second line\n```\ncode here\n```\n## Title", 24)
+	var texts []string
+	for _, l := range lines {
+		texts = append(texts, l.text)
+	}
+	if texts[0] != "- a long bullet that has" || texts[1] != "  to wrap onto a second" {
+		t.Errorf("bullet lines = %q", texts)
+	}
+	last := lines[len(lines)-1]
+	if last.text != "Title" || len(last.spans) != 1 || last.spans[0].attr != attrBold {
+		t.Errorf("heading = %+v", last)
+	}
+	for _, l := range lines {
+		if l.text == "code here" && l.kind != lineCode {
+			t.Error("fenced code not marked as code")
+		}
+		if strings.HasPrefix(l.text, "```") {
+			t.Error("fence kept")
+		}
+	}
+}
+
+func TestUserImagesShowAsPlaceholders(t *testing.T) {
+	msgs := []session.Message{{Kind: session.KindUser, Text: "look", Images: []session.Image{{MediaType: "image/png", Data: make([]byte, 2048)}}}}
+	lines := buildLines(msgs, session.Claude, display{}, 80)
+	var found bool
+	for _, l := range lines {
+		if l.kind == lineImage && strings.Contains(l.text, "image 1: png, 2 KB") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no image placeholder in %+v", lines)
+	}
+}

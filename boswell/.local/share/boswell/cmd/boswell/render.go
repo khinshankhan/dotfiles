@@ -45,14 +45,17 @@ const (
 	lineBlank
 	lineRule
 	lineUserText
+	lineCode
+	lineImage
 )
 
 // line is one screen row of the transcript, plain text plus how to style
 // it. Keeping text unstyled until draw time makes search and copy simple.
 type line struct {
-	text string
-	kind lineKind
-	msg  int // index into the message slice; -1 for spacing
+	text  string
+	kind  lineKind
+	msg   int // index into the message slice; -1 for spacing
+	spans []span
 }
 
 // visible reports whether a message shows under the current toggles.
@@ -147,8 +150,13 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			add(strings.Repeat("-", width), lineRule, -1)
 			add("", lineBlank, -1)
 			add("you"+stamp, lineHeaderUser, i)
-			for _, l := range wrap(m.Text, width-2) {
-				add("| "+l, lineUserText, i)
+			if strings.TrimSpace(m.Text) != "" {
+				for _, l := range wrap(m.Text, width-2) {
+					add("| "+l, lineUserText, i)
+				}
+			}
+			for n, img := range m.Images {
+				add("| "+imageLabel(n+1, img), lineImage, i)
 			}
 		case session.KindAssistant:
 			if prevKind != session.KindAssistant {
@@ -157,8 +165,12 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			} else {
 				add("", lineBlank, i)
 			}
-			for _, l := range wrap(m.Text, width-2) {
-				add("  "+l, lineText, i)
+			for _, l := range markdown(m.Text, width-2) {
+				shifted := make([]span, len(l.spans))
+				for k, sp := range l.spans {
+					shifted[k] = span{sp.start + 2, sp.end + 2, sp.attr}
+				}
+				out = append(out, line{text: "  " + l.text, kind: l.kind, msg: i, spans: shifted})
 			}
 		case session.KindThinking:
 			add("", lineBlank, -1)

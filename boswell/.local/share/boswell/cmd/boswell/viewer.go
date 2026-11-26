@@ -184,6 +184,22 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 		v.stepMatch(1, height)
 	case "N":
 		v.stepMatch(-1, height)
+	case "o":
+		var imgs []session.Image
+		for n := v.top; n < len(v.lines) && n < v.top+height; n++ {
+			if l := v.lines[n]; l.msg >= 0 && len(v.msgs[l.msg].Images) > 0 {
+				imgs = v.msgs[l.msg].Images
+				break
+			}
+		}
+		if len(imgs) == 0 {
+			return "no image on screen", nil, false
+		}
+		opened, err := openImages(imgs)
+		if err != nil {
+			return "could not open image: " + err.Error(), nil, false
+		}
+		return fmt.Sprintf("opened %d image(s)", opened), nil, false
 	case "y":
 		i := v.messageAtTop()
 		if i < 0 {
@@ -284,18 +300,18 @@ func (v viewerModel) viewLines(height int) []string {
 
 func (v viewerModel) styleLine(n int) string {
 	l := v.lines[n]
-	base := v.baseStyle(l)
-	if len(v.terms) == 0 || l.kind == lineBlank {
-		if l.kind == lineUserText {
-			return styleUser.Render("|") + base.Render(strings.TrimPrefix(l.text, "|"))
-		}
-		return base.Render(l.text)
+	if l.kind == lineBlank {
+		return ""
 	}
 	hi := styleMatch
 	if len(v.matches) > 0 && v.matches[v.current] == n {
 		hi = styleMatchCur
 	}
-	return highlight(l.text, v.terms, base, hi)
+	base := v.baseStyle(l)
+	if l.kind == lineUserText {
+		return styleUser.Render("|") + paint(strings.TrimPrefix(l.text, "|"), nil, base, v.terms, hi)
+	}
+	return paint(l.text, l.spans, base, v.terms, hi)
 }
 
 func (v viewerModel) baseStyle(l line) lipgloss.Style {
@@ -320,6 +336,10 @@ func (v viewerModel) baseStyle(l line) lipgloss.Style {
 		return styleFold
 	case lineRule:
 		return styleRule
+	case lineCode:
+		return styleCode
+	case lineImage:
+		return styleAccent
 	}
 	return lipgloss.NewStyle()
 }
@@ -343,10 +363,10 @@ func (v viewerModel) details(height int) string {
 	}
 	parts := []string{
 		sourceStyle(v.info.Source).Bold(true).Render(string(v.info.Source)),
-		styleDim.Render(homeShort(v.info.CWD)),
-		styleDim.Render(started.Local().Format("Jan _2 2006 15:04")),
-		styleDim.Render(fmt.Sprintf("%s, %s", plural(prompts, "prompt"), plural(len(v.msgs), "message"))),
 		styleDim.Render(v.position(height)),
+		styleDim.Render(plural(prompts, "prompt")),
+		styleDim.Render(started.Local().Format("Jan _2 2006 15:04")),
+		styleDim.Render(homeShort(v.info.CWD)),
 	}
 	return strings.Join(parts, styleDim.Render("  "))
 }
@@ -361,27 +381,40 @@ func (v viewerModel) position(height int) string {
 // highlight styles text with base, and every case-insensitive occurrence of
 // a term with hi.
 func highlight(text string, terms []string, base, hi lipgloss.Style) string {
-	lower := strings.ToLower(text)
-	if len(lower) != len(text) {
+	return paint(text, nil, base, terms, hi)
+}
+
+// paint styles text with base, adds bold and code styling from spans, and
+// shows every case-insensitive occurrence of a term in hi.
+func paint(text string, spans []span, base lipgloss.Style, terms []string, hi lipgloss.Style) string {
+	if len(spans) == 0 && len(terms) == 0 {
 		return base.Render(text)
 	}
-	marked := make([]bool, len(text))
-	for _, t := range terms {
-		for from := 0; ; {
-			i := strings.Index(lower[from:], t)
-			if i < 0 {
-				break
+	const marked attr = 1 << 7
+	attrs := make([]attr, len(text))
+	for _, sp := range spans {
+		for k := sp.start; k < sp.end && k < len(attrs); k++ {
+			attrs[k] |= sp.attr
+		}
+	}
+	if lower := strings.ToLower(text); len(lower) == len(text) {
+		for _, t := range terms {
+			for from := 0; ; {
+				i := strings.Index(lower[from:], t)
+				if i < 0 {
+					break
+				}
+				for k := from + i; k < from+i+len(t); k++ {
+					attrs[k] |= marked
+				}
+				from += i + len(t)
 			}
-			for k := from + i; k < from+i+len(t); k++ {
-				marked[k] = true
-			}
-			from += i + len(t)
 		}
 	}
 	var b strings.Builder
 	for start := 0; start < len(text); {
 		end := start
-		for end < len(text) && marked[end] == marked[start] {
+		for end < len(text) && attrs[end] == attrs[start] {
 			end++
 		}
 		// Never split inside a multi-byte rune.
@@ -389,8 +422,13 @@ func highlight(text string, terms []string, base, hi lipgloss.Style) string {
 			end++
 		}
 		style := base
-		if marked[start] {
+		switch a := attrs[start]; {
+		case a&marked != 0:
 			style = hi
+		case a&attrCode != 0:
+			style = styleCodeInline
+		case a&attrBold != 0:
+			style = base.Bold(true)
 		}
 		b.WriteString(style.Render(text[start:end]))
 		start = end
