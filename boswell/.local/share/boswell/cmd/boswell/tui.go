@@ -22,12 +22,27 @@ type loadedMsg struct {
 	info session.Info
 	msgs []session.Message
 	err  error
+	// hit is set when the session was opened from search results, so the
+	// viewer can jump to the match.
+	hit   *session.Hit
+	query string
 }
 
-func loadSession(info session.Info) tea.Cmd {
+type searchedMsg struct {
+	query string
+	hits  []session.Hit
+}
+
+func loadSession(info session.Info, hit *session.Hit, query string) tea.Cmd {
 	return func() tea.Msg {
 		msgs, err := session.Load(info)
-		return loadedMsg{info: info, msgs: msgs, err: err}
+		return loadedMsg{info: info, msgs: msgs, err: err, hit: hit, query: query}
+	}
+}
+
+func searchSessions(infos []session.Info, query string) tea.Cmd {
+	return func() tea.Msg {
+		return searchedMsg{query: query, hits: session.Search(infos, query)}
 	}
 }
 
@@ -67,12 +82,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sessionsMsg:
 		m.err = msg.err
 		m.list.setSessions(msg.infos)
+	case searchedMsg:
+		// A newer search may have replaced this one while it ran.
+		if m.list.pending && msg.query == strings.TrimSpace(m.list.input) {
+			m.list.setHits(msg.query, msg.hits)
+		}
 	case loadedMsg:
 		if msg.err != nil {
 			m.status = "could not open session: " + msg.err.Error()
 			break
 		}
 		v := newViewer(msg.info, msg.msgs, m.width)
+		if msg.hit != nil && msg.hit.Message >= 0 {
+			v.top = v.lineOfMessage(msg.hit.Message)
+			v.setQuery(msg.query, true, m.bodyHeight())
+		}
 		v.clamp(m.bodyHeight())
 		m.viewer = &v
 		m.status = ""
@@ -90,24 +114,19 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.list.mode == inputNone {
-		switch msg.String() {
-		case "q":
-			return m, tea.Quit
-		case "enter":
-			if info, ok := m.list.selected(); ok {
-				return m, loadSession(info)
-			}
-			return m, nil
-		}
-	} else if msg.String() == "enter" {
-		m.list.update(msg, m.bodyHeight())
-		if info, ok := m.list.selected(); ok {
-			return m, loadSession(info)
-		}
-		return m, nil
+	prev := m.list.mode
+	if prev == inputNone && msg.String() == "q" {
+		return m, tea.Quit
 	}
-	m.list.update(msg, m.bodyHeight())
+	submit := m.list.update(msg, m.bodyHeight())
+	if submit != "" {
+		return m, searchSessions(m.list.all, submit)
+	}
+	if msg.String() == "enter" && prev != inputSearch {
+		if info, ok := m.list.selected(); ok {
+			return m, loadSession(info, m.list.selectedHit(), m.list.query)
+		}
+	}
 	return m, nil
 }
 
@@ -152,6 +171,8 @@ func (m model) inputLine() string {
 	switch {
 	case m.err != nil:
 		return styleError.Render(m.err.Error())
+	case m.list.mode == inputSearch:
+		return styleAccent.Render("search contents: ") + m.list.input + styleAccent.Render("_")
 	case m.list.mode == inputFilter:
 		return styleAccent.Render("/ ") + m.list.filter + styleAccent.Render("_")
 	case m.list.filter != "":
@@ -170,8 +191,11 @@ func (m model) footer() string {
 		}
 		return "j/k scroll  / search  [/] prompt  t tools  T thinking  m context  y copy  q back"
 	}
-	if m.list.mode == inputFilter {
+	switch m.list.mode {
+	case inputFilter:
 		return "type to filter  enter keep  esc clear"
+	case inputSearch:
+		return "words must all appear  enter search  esc cancel"
 	}
-	return "j/k move  / filter  tab agent  q quit"
+	return "j/k move  enter open  / filter  s search contents  tab agent  q quit"
 }
