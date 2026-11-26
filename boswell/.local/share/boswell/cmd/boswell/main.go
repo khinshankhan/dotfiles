@@ -27,8 +27,14 @@ func run(args []string) error {
 		return err
 	}
 	if len(args) == 0 {
-		_, err := tea.NewProgram(newModel(home)).Run()
-		return err
+		final, err := tea.NewProgram(newModel(home)).Run()
+		if err != nil {
+			return err
+		}
+		if fm, ok := final.(model); ok && fm.resume != "" {
+			fmt.Println(fm.resume)
+		}
+		return nil
 	}
 	switch args[0] {
 	case "ls":

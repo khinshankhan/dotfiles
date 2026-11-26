@@ -16,6 +16,9 @@ type model struct {
 	viewer        *viewerModel
 	status        string
 	err           error
+	// resume is set when the person asked to reopen a session; main prints
+	// it after the TUI has restored the terminal.
+	resume string
 }
 
 type loadedMsg struct {
@@ -118,6 +121,12 @@ func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if prev == inputNone && msg.String() == "q" {
 		return m, tea.Quit
 	}
+	if prev == inputNone && msg.String() == "r" {
+		if info, ok := m.list.selected(); ok {
+			return m.requestResume(info)
+		}
+		return m, nil
+	}
 	submit := m.list.update(msg, m.bodyHeight())
 	if submit != "" {
 		return m, searchSessions(m.list.all, submit)
@@ -130,7 +139,17 @@ func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// requestResume copies the resume command, then quits so main can print it
+// where the shell can run or paste it.
+func (m model) requestResume(info session.Info) (tea.Model, tea.Cmd) {
+	m.resume = resumeCommand(info)
+	return m, tea.Sequence(copyToClipboard(m.resume), tea.Quit)
+}
+
 func (m model) updateViewer(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if !m.viewer.searching && msg.String() == "r" {
+		return m.requestResume(m.viewer.info)
+	}
 	status, cmd, back := m.viewer.update(msg, m.bodyHeight())
 	if back {
 		m.viewer = nil
@@ -189,7 +208,7 @@ func (m model) footer() string {
 		if m.viewer.searching {
 			return "type to search  enter keep  esc cancel"
 		}
-		return "j/k scroll  / search  [/] prompt  t tools  T thinking  m context  y copy  q back"
+		return "j/k scroll  / search  [/] prompt  t tools  T thinking  m context  y copy  r resume  q back"
 	}
 	switch m.list.mode {
 	case inputFilter:
@@ -197,5 +216,5 @@ func (m model) footer() string {
 	case inputSearch:
 		return "words must all appear  enter search  esc cancel"
 	}
-	return "j/k move  enter open  / filter  s search contents  tab agent  q quit"
+	return "j/k move  enter open  / filter  s search contents  tab agent  r resume  q quit"
 }
