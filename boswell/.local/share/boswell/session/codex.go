@@ -71,13 +71,13 @@ func parseCodex(r io.Reader) ([]Message, error) {
 				raw = json.RawMessage(args)
 			}
 			summary, text := summarizeInput(raw)
-			msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: p.Name, Summary: summary, Text: text})
+			msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: p.Name, CallID: p.CallID, Summary: summary, Text: text})
 		case "custom_tool_call":
 			toolNames[p.CallID] = p.Name
 			summary, text := summarizeInput(p.Input)
-			msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: p.Name, Summary: summary, Text: text})
+			msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: p.Name, CallID: p.CallID, Summary: summary, Text: text})
 		case "function_call_output", "custom_tool_call_output":
-			msgs = append(msgs, Message{Kind: KindToolResult, Time: t, Name: toolNames[p.CallID], Text: codexOutput(p.Output)})
+			msgs = append(msgs, Message{Kind: KindToolResult, Time: t, Name: toolNames[p.CallID], CallID: p.CallID, Text: codexOutput(p.Output)})
 		}
 		return true
 	})

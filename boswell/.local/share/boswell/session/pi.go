@@ -17,6 +17,7 @@ type piRecord struct {
 		Role     string          `json:"role"`
 		Content  json.RawMessage `json:"content"`
 		ToolName string          `json:"toolName"`
+		CallID   string          `json:"toolCallId"`
 		IsError  bool            `json:"isError"`
 	} `json:"message"`
 }
@@ -25,6 +26,7 @@ type piBlock struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text"`
 	Thinking  string          `json:"thinking"`
+	ID        string          `json:"id"`
 	Name      string          `json:"name"`
 	Arguments json.RawMessage `json:"arguments"`
 }
@@ -77,7 +79,7 @@ func parsePi(r io.Reader) ([]Message, error) {
 		case "user":
 			msgs = append(msgs, Message{Kind: KindUser, Time: t, Text: textOf(m.Content)})
 		case "toolResult":
-			msgs = append(msgs, Message{Kind: KindToolResult, Time: t, Name: m.ToolName, Text: textOf(m.Content), IsError: m.IsError})
+			msgs = append(msgs, Message{Kind: KindToolResult, Time: t, Name: m.ToolName, CallID: m.CallID, Text: textOf(m.Content), IsError: m.IsError})
 		case "assistant":
 			var blocks []piBlock
 			if json.Unmarshal(m.Content, &blocks) != nil {
@@ -94,7 +96,7 @@ func parsePi(r io.Reader) ([]Message, error) {
 					}
 				case "toolCall":
 					summary, text := summarizeInput(b.Arguments)
-					msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: b.Name, Summary: summary, Text: text})
+					msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: b.Name, CallID: b.ID, Summary: summary, Text: text})
 				}
 			}
 		case "system":

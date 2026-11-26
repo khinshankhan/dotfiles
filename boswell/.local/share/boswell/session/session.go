@@ -45,6 +45,10 @@ type Message struct {
 	Time time.Time
 	// Name is the tool name for tool calls and results, empty otherwise.
 	Name string
+	// CallID ties a tool result to the call that produced it. Agents that
+	// run tools in parallel write all the calls and then all the results,
+	// so position alone cannot pair them. Empty when the source has none.
+	CallID string
 	// Summary is a one-line form of a tool call (the command, the path).
 	Summary string
 	Text    string

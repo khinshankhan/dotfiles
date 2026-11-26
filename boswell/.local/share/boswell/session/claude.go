@@ -84,9 +84,9 @@ func parseClaude(r io.Reader) ([]Message, error) {
 			case "tool_use":
 				toolNames[b.ID] = b.Name
 				summary, text := summarizeInput(b.Input)
-				msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: b.Name, Summary: summary, Text: text})
+				msgs = append(msgs, Message{Kind: KindToolCall, Time: t, Name: b.Name, CallID: b.ID, Summary: summary, Text: text})
 			case "tool_result":
-				msgs = append(msgs, Message{Kind: KindToolResult, Time: t, Name: toolNames[b.ToolUseID], Text: textOf(b.Content), IsError: b.IsError})
+				msgs = append(msgs, Message{Kind: KindToolResult, Time: t, Name: toolNames[b.ToolUseID], CallID: b.ToolUseID, Text: textOf(b.Content), IsError: b.IsError})
 			case "image":
 				msgs = append(msgs, Message{Kind: KindUser, Time: t, Text: "[image]"})
 			}
