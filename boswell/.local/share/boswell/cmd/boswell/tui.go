@@ -167,7 +167,7 @@ func (m model) View() tea.View {
 		if s := m.viewer.searchStatus(); s != "" {
 			b.WriteString(s + "\n")
 		} else {
-			b.WriteString(styleDim.Render(m.viewer.position(m.bodyHeight())) + "\n")
+			b.WriteString(m.viewer.details(m.bodyHeight()) + "\n")
 		}
 		body = m.viewer.viewLines(m.bodyHeight())
 	} else {

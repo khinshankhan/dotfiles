@@ -286,6 +286,9 @@ func (v viewerModel) styleLine(n int) string {
 	l := v.lines[n]
 	base := v.baseStyle(l)
 	if len(v.terms) == 0 || l.kind == lineBlank {
+		if l.kind == lineUserText {
+			return styleUser.Render("|") + base.Render(strings.TrimPrefix(l.text, "|"))
+		}
 		return base.Render(l.text)
 	}
 	hi := styleMatch
@@ -315,14 +318,37 @@ func (v viewerModel) baseStyle(l line) lipgloss.Style {
 		return styleMeta
 	case lineFold:
 		return styleFold
+	case lineRule:
+		return styleRule
 	}
 	return lipgloss.NewStyle()
 }
 
 func (v viewerModel) header() string {
-	cwd := v.info.CWD
-	return styleTitle.Render(v.info.Title) + "  " +
-		sourceStyle(v.info.Source).Render(string(v.info.Source)) + " " + styleDim.Render(cwd)
+	return styleTitle.Render(v.info.Title)
+}
+
+// details is the line under the title: who, where, when, how long, and how
+// far down you are.
+func (v viewerModel) details(height int) string {
+	prompts := 0
+	for _, m := range v.msgs {
+		if m.Kind == session.KindUser {
+			prompts++
+		}
+	}
+	started := v.info.Started
+	if len(v.msgs) > 0 && !v.msgs[0].Time.IsZero() {
+		started = v.msgs[0].Time
+	}
+	parts := []string{
+		sourceStyle(v.info.Source).Bold(true).Render(string(v.info.Source)),
+		styleDim.Render(homeShort(v.info.CWD)),
+		styleDim.Render(started.Local().Format("Jan _2 2006 15:04")),
+		styleDim.Render(fmt.Sprintf("%s, %s", plural(prompts, "prompt"), plural(len(v.msgs), "message"))),
+		styleDim.Render(v.position(height)),
+	}
+	return strings.Join(parts, styleDim.Render("  "))
 }
 
 func (v viewerModel) position(height int) string {
@@ -370,4 +396,11 @@ func highlight(text string, terms []string, base, hi lipgloss.Style) string {
 		start = end
 	}
 	return b.String()
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }

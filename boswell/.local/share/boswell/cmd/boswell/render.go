@@ -43,6 +43,8 @@ const (
 	lineMeta
 	lineFold
 	lineBlank
+	lineRule
+	lineUserText
 )
 
 // line is one screen row of the transcript, plain text plus how to style
@@ -88,45 +90,81 @@ func wrap(s string, width int) []string {
 	return strings.Split(ansi.Wrap(s, width, ""), "\n")
 }
 
-// buildLines lays out the transcript for a width. Each message gets a
-// header row naming who spoke, except tool output, which sits under its
-// call.
+// maxTextWidth keeps lines readable on a very wide window.
+const maxTextWidth = 110
+
+// order lists message indices for display. A tool result goes directly
+// under its call, even when the agent wrote every call before every
+// result; results with no matching call stay where they were.
+func order(msgs []session.Message) []int {
+	calls := map[string]bool{}
+	results := map[string][]int{}
+	for i, m := range msgs {
+		switch {
+		case m.Kind == session.KindToolCall && m.CallID != "":
+			calls[m.CallID] = true
+		case m.Kind == session.KindToolResult && m.CallID != "":
+			results[m.CallID] = append(results[m.CallID], i)
+		}
+	}
+	out := make([]int, 0, len(msgs))
+	for i, m := range msgs {
+		switch {
+		case m.Kind == session.KindToolCall && m.CallID != "":
+			out = append(out, i)
+			out = append(out, results[m.CallID]...)
+		case m.Kind == session.KindToolResult && calls[m.CallID]:
+			// already placed under its call
+		default:
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// buildLines lays out the transcript for a width. Turns are separated by a
+// rule and each message gets a header naming who spoke, except tool output,
+// which sits under its call.
 func buildLines(msgs []session.Message, src session.Source, d display, width int) []line {
+	width = min(width, maxTextWidth)
 	var out []line
 	add := func(text string, kind lineKind, msg int) {
 		out = append(out, line{text: text, kind: kind, msg: msg})
 	}
 	prevKind := session.Kind(-1)
-	for i, m := range msgs {
+	for _, i := range order(msgs) {
+		m := msgs[i]
 		if !d.visible(m) {
 			continue
 		}
 		stamp := ""
 		if !m.Time.IsZero() {
-			stamp = "  " + m.Time.Local().Format("2006-01-02 15:04")
+			stamp = "  " + m.Time.Local().Format("Jan _2 15:04")
 		}
 		switch m.Kind {
 		case session.KindUser:
 			add("", lineBlank, -1)
-			add("> you"+stamp, lineHeaderUser, i)
-			for _, l := range wrap(m.Text, width) {
-				add(l, lineText, i)
+			add(strings.Repeat("-", width), lineRule, -1)
+			add("", lineBlank, -1)
+			add("you"+stamp, lineHeaderUser, i)
+			for _, l := range wrap(m.Text, width-2) {
+				add("| "+l, lineUserText, i)
 			}
 		case session.KindAssistant:
 			if prevKind != session.KindAssistant {
 				add("", lineBlank, -1)
-				add("< "+string(src)+stamp, lineHeaderAgent, i)
+				add(string(src)+stamp, lineHeaderAgent, i)
 			} else {
 				add("", lineBlank, i)
 			}
-			for _, l := range wrap(m.Text, width) {
-				add(l, lineText, i)
+			for _, l := range wrap(m.Text, width-2) {
+				add("  "+l, lineText, i)
 			}
 		case session.KindThinking:
 			add("", lineBlank, -1)
-			add("~ thinking", lineHeaderOther, i)
-			for _, l := range wrap(m.Text, width) {
-				add(l, lineThinking, i)
+			add("  thinking", lineHeaderOther, i)
+			for _, l := range wrap(m.Text, width-4) {
+				add("    "+l, lineThinking, i)
 			}
 		case session.KindMeta:
 			add("", lineBlank, -1)
@@ -134,28 +172,29 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			if m.Name != "" {
 				name += " (" + m.Name + ")"
 			}
-			add("# "+name+stamp, lineHeaderOther, i)
-			for _, l := range wrap(m.Text, width) {
-				add(l, lineMeta, i)
+			add("  "+name+stamp, lineHeaderOther, i)
+			for _, l := range wrap(m.Text, width-4) {
+				add("    "+l, lineMeta, i)
 			}
 		case session.KindToolCall:
-			if prevKind != session.KindToolCall && prevKind != session.KindToolResult {
+			// Space a call off from the output of the one before it.
+			if prevKind != session.KindToolCall || d.tools == toolsFull {
 				add("", lineBlank, -1)
 			}
 			if d.tools == toolsFull {
-				add("$ "+m.Name, lineToolCall, i)
-				for _, l := range wrap(m.Text, width-2) {
-					add("  "+l, lineToolCall, i)
+				add("  $ "+m.Name, lineToolCall, i)
+				for _, l := range wrap(m.Text, width-6) {
+					add("      "+l, lineToolCall, i)
 				}
 			} else {
-				add(ansi.Truncate(sanitize("$ "+m.Name+"  "+m.Summary), width, "..."), lineToolCall, i)
+				add(ansi.Truncate(sanitize("  $ "+m.Name+"  "+m.Summary), width, "..."), lineToolCall, i)
 			}
 		case session.KindToolResult:
 			kind := lineToolOut
 			if m.IsError {
 				kind = lineToolErr
 			}
-			ls := wrap(m.Text, width-2)
+			ls := wrap(m.Text, width-6)
 			if len(ls) == 1 && ls[0] == "" {
 				ls = []string{"(no output)"}
 			}
@@ -164,15 +203,15 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 				shown = ls[:shortOutputLines]
 			}
 			for _, l := range shown {
-				add("  "+l, kind, i)
+				add("    | "+l, kind, i)
 			}
 			if len(shown) < len(ls) {
-				add(fmt.Sprintf("  ... %d more lines (t to expand)", len(ls)-len(shown)), lineFold, i)
+				add(fmt.Sprintf("    | ... %d more lines (t to expand)", len(ls)-len(shown)), lineFold, i)
 			}
 		}
 		prevKind = m.Kind
 	}
-	if len(out) > 0 && out[0].kind == lineBlank {
+	for len(out) > 0 && out[0].kind == lineBlank {
 		out = out[1:]
 	}
 	return out
