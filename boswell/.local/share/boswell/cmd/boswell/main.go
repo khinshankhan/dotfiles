@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/khinshankhan/boswell/session"
 )
 
@@ -26,7 +27,8 @@ func run(args []string) error {
 		return err
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("the TUI is not built yet; use `boswell ls` or `boswell cat <path>`")
+		_, err := tea.NewProgram(newModel(home)).Run()
+		return err
 	}
 	switch args[0] {
 	case "ls":
