@@ -22,3 +22,19 @@ func TestClaudeToolResultsCarryTheirCallID(t *testing.T) {
 		t.Errorf("got %v, want %s", got, want)
 	}
 }
+
+func TestClaudePromptWithImageIsOneMessage(t *testing.T) {
+	log := `{"type":"user","message":{"role":"user","content":[{"type":"text","text":"[Image #1] what is this"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"aGVsbG8="}}]}}
+`
+	msgs, err := parseClaude(strings.NewReader(log))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 1 {
+		t.Fatalf("got %d messages, want 1", len(msgs))
+	}
+	m := msgs[0]
+	if m.Text != "[Image #1] what is this" || len(m.Images) != 1 || string(m.Images[0].Data) != "hello" || m.Images[0].MediaType != "image/png" {
+		t.Errorf("message = %+v", m)
+	}
+}

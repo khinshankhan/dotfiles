@@ -53,6 +53,15 @@ type Message struct {
 	Summary string
 	Text    string
 	IsError bool
+	// Images are pictures attached to the message. The terminal cannot show
+	// them inline, but the viewer can open them in the system viewer.
+	Images []Image
+}
+
+// Image is a decoded attachment.
+type Image struct {
+	MediaType string
+	Data      []byte
 }
 
 // Info is what the session list needs, read without parsing the whole file.

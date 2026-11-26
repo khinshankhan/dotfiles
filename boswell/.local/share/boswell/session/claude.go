@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"os"
@@ -31,6 +32,11 @@ type claudeBlock struct {
 	ToolUseID string          `json:"tool_use_id"`
 	Content   json.RawMessage `json:"content"`
 	IsError   bool            `json:"is_error"`
+	Source    struct {
+		Type      string `json:"type"`
+		MediaType string `json:"media_type"`
+		Data      string `json:"data"`
+	} `json:"source"`
 }
 
 func parseClaude(r io.Reader) ([]Message, error) {
@@ -66,6 +72,15 @@ func parseClaude(r io.Reader) ([]Message, error) {
 		if json.Unmarshal(rec.Message.Content, &blocks) != nil {
 			return true
 		}
+		recStart := len(msgs)
+		// A prompt with a pasted image arrives as several blocks; they are
+		// one message to the reader.
+		lastUser := func() *Message {
+			if len(msgs) > recStart && msgs[len(msgs)-1].Kind == KindUser {
+				return &msgs[len(msgs)-1]
+			}
+			return nil
+		}
 		for _, b := range blocks {
 			switch b.Type {
 			case "text":
@@ -75,6 +90,10 @@ func parseClaude(r io.Reader) ([]Message, error) {
 					if rec.IsMeta {
 						kind = KindMeta
 					}
+				}
+				if m := lastUser(); m != nil && kind == KindUser {
+					m.Text = strings.TrimRight(m.Text+"\n"+b.Text, "\n")
+					continue
 				}
 				msgs = append(msgs, Message{Kind: kind, Time: t, Text: b.Text})
 			case "thinking":
@@ -88,7 +107,15 @@ func parseClaude(r io.Reader) ([]Message, error) {
 			case "tool_result":
 				msgs = append(msgs, Message{Kind: KindToolResult, Time: t, Name: toolNames[b.ToolUseID], CallID: b.ToolUseID, Text: textOf(b.Content), IsError: b.IsError})
 			case "image":
-				msgs = append(msgs, Message{Kind: KindUser, Time: t, Text: "[image]"})
+				img := Image{MediaType: b.Source.MediaType}
+				if b.Source.Type == "base64" {
+					img.Data, _ = base64.StdEncoding.DecodeString(b.Source.Data)
+				}
+				if m := lastUser(); m != nil {
+					m.Images = append(m.Images, img)
+				} else {
+					msgs = append(msgs, Message{Kind: KindUser, Time: t, Images: []Image{img}})
+				}
 			}
 		}
 		return true
