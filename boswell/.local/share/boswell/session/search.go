@@ -5,16 +5,21 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 )
 
 // Hit is a session that matched a search.
 type Hit struct {
 	Info Info
-	// Count is how many messages matched the first term.
-	Count int
+	// Count is how many messages matched the first term. Conversation is
+	// how many of those were things you or the agent said, as opposed to
+	// tool calls and their output.
+	Count        int
+	Conversation int
 	// Message is the index of the first matching message, for jumping
 	// straight to it.
 	Message int
@@ -74,6 +79,12 @@ func Search(infos []Info, query string) []Hit {
 			out = append(out, *h)
 		}
 	}
+	// Sessions where the words were said in conversation beat sessions that
+	// only have them in tool output (source code, logs). Within each group
+	// the newest comes first, which is the order infos already has.
+	sort.SliceStable(out, func(i, j int) bool {
+		return (out[i].Conversation > 0) && (out[j].Conversation == 0)
+	})
 	return out
 }
 
@@ -136,32 +147,62 @@ func lowerASCII(b []byte) {
 	}
 }
 
+// indexWord finds term in lower where it starts a word, so "mon" matches
+// "monitor" but not "getUTCMonth". It returns -1 when there is none.
+func indexWord(lower, term string) int {
+	for from := 0; from < len(lower); {
+		i := strings.Index(lower[from:], term)
+		if i < 0 {
+			return -1
+		}
+		pos := from + i
+		if pos == 0 {
+			return pos
+		}
+		r, _ := utf8.DecodeLastRuneInString(lower[:pos])
+		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+			return pos
+		}
+		from = pos + 1
+	}
+	return -1
+}
+
 // searchMessages checks the parsed messages for the terms. Every term must
-// appear in some message; the first term picks the snippet.
+// appear at a word start in some message; the first term picks the
+// snippet, preferring a line of conversation over tool output.
 func searchMessages(msgs []Message, terms []string) *Hit {
 	found := make([]bool, len(terms))
 	h := &Hit{Message: -1}
+	toolMsg, toolSnippet := -1, ""
 	for i, m := range msgs {
 		if m.Kind == KindThinking {
 			continue
 		}
+		conversation := m.Kind == KindUser || m.Kind == KindAssistant
 		text := m.Text
 		if m.Kind == KindToolCall {
 			text = m.Summary + "\n" + m.Text
 		}
 		lower := strings.ToLower(text)
 		for ti, t := range terms {
-			pos := strings.Index(lower, t)
+			pos := indexWord(lower, t)
 			if pos < 0 {
 				continue
 			}
 			found[ti] = true
-			if ti == 0 {
-				h.Count++
+			if ti != 0 {
+				continue
+			}
+			h.Count++
+			snippet := snippetAround(text, lower, pos, len(t))
+			if conversation {
+				h.Conversation++
 				if h.Message < 0 {
-					h.Message = i
-					h.Snippet = snippetAround(text, lower, pos, len(t))
+					h.Message, h.Snippet = i, snippet
 				}
+			} else if toolMsg < 0 {
+				toolMsg, toolSnippet = i, snippet
 			}
 		}
 	}
@@ -169,6 +210,9 @@ func searchMessages(msgs []Message, terms []string) *Hit {
 		if !f {
 			return nil
 		}
+	}
+	if h.Message < 0 {
+		h.Message, h.Snippet = toolMsg, toolSnippet
 	}
 	return h
 }

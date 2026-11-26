@@ -170,12 +170,12 @@ func summarizeInput(input json.RawMessage) (summary string, text string) {
 		summary = s
 		break
 	}
-	pretty, err := json.MarshalIndent(fields, "", "  ")
+	pretty, err := marshalPlain(fields, "  ")
 	if err != nil {
 		pretty = input
 	}
 	if summary == "" {
-		compact, _ := json.Marshal(fields)
+		compact, _ := marshalPlain(fields, "")
 		summary = string(compact)
 	}
 	if len(fields) == 1 || (len(fields) <= 3 && (fields["command"] != nil || fields["cmd"] != nil)) {
@@ -204,4 +204,17 @@ func titleFrom(s string) string {
 // SortByModified puts the most recently touched sessions first.
 func SortByModified(infos []Info) {
 	sort.Slice(infos, func(i, j int) bool { return infos[i].Modified.After(infos[j].Modified) })
+}
+
+// marshalPlain is json.MarshalIndent without escaping <, > and &, so code in
+// tool input reads as written instead of as \u003c.
+func marshalPlain(v any, indent string) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", indent)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
