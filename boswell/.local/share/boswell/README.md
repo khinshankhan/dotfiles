@@ -24,7 +24,7 @@ ran in and its title.
 | `enter`       | open the session                                    |
 | `/`           | filter by agent, directory and title as you type    |
 | `s`           | search the contents of every session                |
-| `tab`         | cycle claude, codex, pi, all                        |
+| `tab` `shift-tab` | switch tab: all, claude, codex, pi (or `1`-`4`) |
 | `r`           | print and copy the command that resumes the session |
 | `esc`         | clear the filter or search                          |
 | `q`           | quit                                                |

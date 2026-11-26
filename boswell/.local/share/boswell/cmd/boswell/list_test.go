@@ -35,7 +35,7 @@ func TestCycleSourceVisitsEveryAgentThenAll(t *testing.T) {
 	l := testList()
 	var seen []session.Source
 	for range 4 {
-		l.cycleSource()
+		l.cycleSource(1)
 		seen = append(seen, l.source)
 	}
 	want := []session.Source{session.Claude, session.Codex, session.Pi, ""}
@@ -65,5 +65,18 @@ func TestCursorStaysOnSessionAcrossRefilter(t *testing.T) {
 	l.refilter()
 	if got := l.rows[l.cursor].info.Path; got != "/b" {
 		t.Errorf("cursor moved to %s", got)
+	}
+}
+
+func TestTabCountsIgnoreTheActiveTab(t *testing.T) {
+	l := testList()
+	l.setSource(session.Claude)
+	if l.counts[""] != 3 || l.counts[session.Codex] != 1 || len(l.rows) != 1 {
+		t.Errorf("counts = %v rows = %d", l.counts, len(l.rows))
+	}
+	l.filter = "login"
+	l.refilter()
+	if l.counts[""] != 2 || l.counts[session.Codex] != 0 {
+		t.Errorf("counts under filter = %v", l.counts)
 	}
 }

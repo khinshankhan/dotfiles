@@ -171,7 +171,7 @@ func (m model) View() tea.View {
 		}
 		body = m.viewer.viewLines(m.bodyHeight())
 	} else {
-		b.WriteString(styleTitle.Render("boswell") + "  " + styleDim.Render(m.list.status()) + "\n")
+		b.WriteString(styleTitle.Render("boswell") + "  " + m.list.tabBar() + "\n")
 		b.WriteString(m.inputLine() + "\n")
 		body = m.list.viewRows(m.width, m.bodyHeight())
 	}
@@ -197,7 +197,7 @@ func (m model) inputLine() string {
 	case m.list.filter != "":
 		return styleDim.Render("/ ") + m.list.filter + styleDim.Render("  (esc clears)")
 	}
-	return ""
+	return styleDim.Render(m.list.status())
 }
 
 func (m model) footer() string {
@@ -216,5 +216,5 @@ func (m model) footer() string {
 	case inputSearch:
 		return "words must all appear  enter search  esc cancel"
 	}
-	return "j/k move  enter open  / filter  s search contents  tab agent  r resume  q quit"
+	return "j/k move  enter open  / filter  s search contents  tab/1-4 agent  r resume  q quit"
 }

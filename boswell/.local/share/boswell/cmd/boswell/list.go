@@ -43,6 +43,10 @@ type listModel struct {
 	input   string
 	hits    map[string]session.Hit
 	pending bool
+
+	// counts is how many sessions each tab would show under the current
+	// filter and search, keyed by agent ("" is the All tab.)
+	counts map[session.Source]int
 }
 
 func newList(home string) listModel {
@@ -64,10 +68,8 @@ func (l *listModel) refilter() {
 	}
 	terms := session.Terms(l.filter)
 	l.rows = l.rows[:0]
+	l.counts = map[session.Source]int{}
 	for _, in := range l.all {
-		if l.source != "" && in.Source != l.source {
-			continue
-		}
 		hay := strings.ToLower(string(in.Source) + " " + l.shortCWD(in.CWD) + " " + in.Title)
 		ok := true
 		for _, t := range terms {
@@ -84,9 +86,15 @@ func (l *listModel) refilter() {
 			}
 			hit = &h
 		}
-		if ok {
-			l.rows = append(l.rows, row{info: in, hit: hit})
+		if !ok {
+			continue
 		}
+		l.counts[""]++
+		l.counts[in.Source]++
+		if l.source != "" && in.Source != l.source {
+			continue
+		}
+		l.rows = append(l.rows, row{info: in, hit: hit})
 	}
 	l.cursor = 0
 	for i, r := range l.rows {
@@ -167,14 +175,45 @@ func (l listModel) selectedHit() *session.Hit {
 
 var sourceCycle = []session.Source{"", session.Claude, session.Codex, session.Pi}
 
-func (l *listModel) cycleSource() {
+// cycleSource moves to the next (dir 1) or previous (dir -1) tab.
+func (l *listModel) cycleSource(dir int) {
 	for i, s := range sourceCycle {
 		if s == l.source {
-			l.source = sourceCycle[(i+1)%len(sourceCycle)]
-			break
+			l.setSource(sourceCycle[(i+dir+len(sourceCycle))%len(sourceCycle)])
+			return
 		}
 	}
+}
+
+func (l *listModel) setSource(src session.Source) {
+	l.source = src
+	l.cursor = 0
 	l.refilter()
+}
+
+// tabBar draws the agent tabs with their counts, the active one marked.
+func (l listModel) tabBar() string {
+	var parts []string
+	for _, src := range sourceCycle {
+		name := "all"
+		if src != "" {
+			name = string(src)
+		}
+		label := fmt.Sprintf("%s %d", name, l.counts[src])
+		switch {
+		case src == l.source:
+			style := styleSelected.Reverse(true)
+			if src != "" {
+				style = sourceStyle(src).Bold(true).Reverse(true)
+			}
+			parts = append(parts, style.Render(" "+label+" "))
+		case src == "":
+			parts = append(parts, styleDim.Render(" "+label+" "))
+		default:
+			parts = append(parts, sourceStyle(src).Render(" "+label+" "))
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // update handles a key while the list has focus. bodyHeight is the number
@@ -256,8 +295,18 @@ func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) 
 	case "s":
 		l.mode = inputSearch
 		l.input = l.query
-	case "tab":
-		l.cycleSource()
+	case "tab", "right", "l":
+		l.cycleSource(1)
+	case "shift+tab", "left", "H":
+		l.cycleSource(-1)
+	case "1":
+		l.setSource("")
+	case "2":
+		l.setSource(session.Claude)
+	case "3":
+		l.setSource(session.Codex)
+	case "4":
+		l.setSource(session.Pi)
 	case "esc":
 		if l.hits != nil || l.pending {
 			l.clearSearch()
@@ -294,7 +343,7 @@ func (l listModel) viewRows(width, bodyHeight int) []string {
 		out = append(out, marker+title)
 
 		pathW := max(10, width-4-srcW-ageW-4)
-		out = append(out, marker+
+		out = append(out, "  "+
 			sourceStyle(in.Source).Render(fit(string(in.Source), srcW))+"  "+
 			styleDim.Render(fit(formatAge(in.Modified), ageW))+"  "+
 			styleDim.Render(fitTail(l.shortCWD(in.CWD), pathW)))
@@ -338,14 +387,8 @@ func formatAge(t time.Time) string {
 
 func (l listModel) status() string {
 	parts := []string{fmt.Sprintf("%d sessions", len(l.rows))}
-	if len(l.rows) != len(l.all) {
-		parts[0] = fmt.Sprintf("%d of %d sessions", len(l.rows), len(l.all))
-	}
 	if l.hits != nil {
 		parts = append(parts, fmt.Sprintf("matching %q", l.query))
-	}
-	if l.source != "" {
-		parts = append(parts, string(l.source)+" only")
 	}
 	return strings.Join(parts, "  ")
 }
