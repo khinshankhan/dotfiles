@@ -308,7 +308,7 @@ func (v viewerModel) styleLine(n int) string {
 		hi = styleMatchCur
 	}
 	base := v.baseStyle(l)
-	if l.kind == lineUserText {
+	if l.kind == lineUserText || l.kind == linePasted || l.kind == linePasteHead {
 		return styleUser.Render("|") + paint(strings.TrimPrefix(l.text, "|"), nil, base, v.terms, hi)
 	}
 	return paint(l.text, l.spans, base, v.terms, hi)
@@ -338,6 +338,10 @@ func (v viewerModel) baseStyle(l line) lipgloss.Style {
 		return styleRule
 	case lineCode:
 		return styleCode
+	case linePasted:
+		return styleDim
+	case linePasteHead:
+		return styleDim.Italic(true)
 	case lineImage:
 		return styleAccent
 	}

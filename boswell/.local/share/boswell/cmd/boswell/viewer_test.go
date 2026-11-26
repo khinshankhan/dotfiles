@@ -132,3 +132,20 @@ func TestUserImagesShowAsPlaceholders(t *testing.T) {
 		t.Errorf("no image placeholder in %+v", lines)
 	}
 }
+
+func TestUserBlocksMarkPastesAndDropTags(t *testing.T) {
+	text := "\n\nlook at this\n<pasted_content id=\"8dce\">\nline one\nline two\n</pasted_content id=\"8dce\">\nthanks\n"
+	blocks := userBlocks(text)
+	if len(blocks) != 3 {
+		t.Fatalf("blocks = %+v", blocks)
+	}
+	if blocks[0].pasted || blocks[0].lines[0] != "look at this" {
+		t.Errorf("typed block = %+v", blocks[0])
+	}
+	if !blocks[1].pasted || len(blocks[1].lines) != 2 {
+		t.Errorf("pasted block = %+v", blocks[1])
+	}
+	if blocks[2].pasted || blocks[2].lines[0] != "thanks" {
+		t.Errorf("trailing block = %+v", blocks[2])
+	}
+}

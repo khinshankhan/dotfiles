@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -21,7 +22,10 @@ func (t toolMode) String() string {
 	return [...]string{"short", "full", "hidden"}[t]
 }
 
-const shortOutputLines = 6
+const (
+	shortOutputLines = 6
+	shortPasteLines  = 10
+)
 
 type display struct {
 	tools    toolMode
@@ -47,6 +51,8 @@ const (
 	lineUserText
 	lineCode
 	lineImage
+	linePasted
+	linePasteHead
 )
 
 // line is one screen row of the transcript, plain text plus how to style
@@ -150,9 +156,23 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			add(strings.Repeat("-", width), lineRule, -1)
 			add("", lineBlank, -1)
 			add("you"+stamp, lineHeaderUser, i)
-			if strings.TrimSpace(m.Text) != "" {
-				for _, l := range wrap(m.Text, width-2) {
-					add("| "+l, lineUserText, i)
+			for _, b := range userBlocks(m.Text) {
+				if !b.pasted {
+					for _, l := range wrap(strings.Join(b.lines, "\n"), width-2) {
+						add("| "+l, lineUserText, i)
+					}
+					continue
+				}
+				add(fmt.Sprintf("| [pasted text, %s]", plural(len(b.lines), "line")), linePasteHead, i)
+				shown := b.lines
+				if d.tools != toolsFull && len(shown) > shortPasteLines {
+					shown = shown[:shortPasteLines]
+				}
+				for _, l := range wrap(strings.Join(shown, "\n"), width-2) {
+					add("| "+l, linePasted, i)
+				}
+				if len(shown) < len(b.lines) {
+					add(fmt.Sprintf("| ... %d more lines (t to expand)", len(b.lines)-len(shown)), lineFold, i)
 				}
 			}
 			for n, img := range m.Images {
@@ -247,4 +267,51 @@ func messageText(m session.Message) string {
 		return m.Text
 	}
 	return strings.TrimRight(m.Text, "\n")
+}
+
+// textBlock is a run of lines from a prompt, either typed or pasted.
+type textBlock struct {
+	pasted bool
+	lines  []string
+}
+
+var (
+	pasteOpenRE  = regexp.MustCompile(`^\s*<pasted_content\b[^>]*>\s*$`)
+	pasteCloseRE = regexp.MustCompile(`^\s*</pasted_content\b[^>]*>\s*$`)
+)
+
+// userBlocks splits a prompt into typed and pasted runs. The harness wraps a
+// paste in <pasted_content> tags the person never typed, so the tags are
+// dropped and the paste is marked as one. Blank lines at the edges of each
+// run are trimmed.
+func userBlocks(text string) []textBlock {
+	var out []textBlock
+	var cur []string
+	pasted := false
+	flush := func() {
+		for len(cur) > 0 && strings.TrimSpace(cur[0]) == "" {
+			cur = cur[1:]
+		}
+		for len(cur) > 0 && strings.TrimSpace(cur[len(cur)-1]) == "" {
+			cur = cur[:len(cur)-1]
+		}
+		if len(cur) > 0 {
+			out = append(out, textBlock{pasted: pasted, lines: cur})
+		}
+		cur = nil
+	}
+	for _, l := range strings.Split(text, "\n") {
+		switch {
+		case !pasted && pasteOpenRE.MatchString(l):
+			flush()
+			pasted = true
+		case pasted && pasteCloseRE.MatchString(l):
+			flush()
+			pasted = false
+		default:
+			cur = append(cur, l)
+		}
+	}
+	flush()
+	return out
 }
