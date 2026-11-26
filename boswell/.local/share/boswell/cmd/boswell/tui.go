@@ -13,7 +13,22 @@ type model struct {
 	home          string
 	width, height int
 	list          listModel
+	viewer        *viewerModel
+	status        string
 	err           error
+}
+
+type loadedMsg struct {
+	info session.Info
+	msgs []session.Message
+	err  error
+}
+
+func loadSession(info session.Info) tea.Cmd {
+	return func() tea.Msg {
+		msgs, err := session.Load(info)
+		return loadedMsg{info: info, msgs: msgs, err: err}
+	}
 }
 
 type sessionsMsg struct {
@@ -44,26 +59,81 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.list.scrollIntoView(m.bodyHeight())
+		if m.viewer != nil {
+			m.viewer.width = m.width
+			m.viewer.rebuild(m.viewer.messageAtTop())
+			m.viewer.clamp(m.bodyHeight())
+		}
 	case sessionsMsg:
 		m.err = msg.err
 		m.list.setSessions(msg.infos)
+	case loadedMsg:
+		if msg.err != nil {
+			m.status = "could not open session: " + msg.err.Error()
+			break
+		}
+		v := newViewer(msg.info, msg.msgs, m.width)
+		v.clamp(m.bodyHeight())
+		m.viewer = &v
+		m.status = ""
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
-		if m.list.mode == inputNone && (msg.String() == "q") {
-			return m, tea.Quit
+		m.status = ""
+		if m.viewer != nil {
+			return m.updateViewer(msg)
 		}
-		m.list.update(msg, m.bodyHeight())
+		return m.updateList(msg)
 	}
 	return m, nil
 }
 
+func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.list.mode == inputNone {
+		switch msg.String() {
+		case "q":
+			return m, tea.Quit
+		case "enter":
+			if info, ok := m.list.selected(); ok {
+				return m, loadSession(info)
+			}
+			return m, nil
+		}
+	} else if msg.String() == "enter" {
+		m.list.update(msg, m.bodyHeight())
+		if info, ok := m.list.selected(); ok {
+			return m, loadSession(info)
+		}
+		return m, nil
+	}
+	m.list.update(msg, m.bodyHeight())
+	return m, nil
+}
+
+func (m model) updateViewer(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "q", "esc", "backspace", "left", "h":
+		m.viewer = nil
+		return m, nil
+	}
+	status, cmd := m.viewer.update(msg, m.bodyHeight())
+	m.status = status
+	return m, cmd
+}
+
 func (m model) View() tea.View {
 	var b strings.Builder
-	b.WriteString(styleTitle.Render("boswell") + "  " + styleDim.Render(m.list.status()) + "\n")
-	b.WriteString(m.inputLine() + "\n")
-	body := m.list.viewRows(m.width, m.bodyHeight())
+	var body []string
+	if m.viewer != nil {
+		b.WriteString(m.viewer.header() + "\n")
+		b.WriteString(styleDim.Render(m.viewer.position(m.bodyHeight())) + "\n")
+		body = m.viewer.viewLines(m.bodyHeight())
+	} else {
+		b.WriteString(styleTitle.Render("boswell") + "  " + styleDim.Render(m.list.status()) + "\n")
+		b.WriteString(m.inputLine() + "\n")
+		body = m.list.viewRows(m.width, m.bodyHeight())
+	}
 	for len(body) < m.bodyHeight() {
 		body = append(body, "")
 	}
@@ -88,6 +158,12 @@ func (m model) inputLine() string {
 }
 
 func (m model) footer() string {
+	if m.status != "" {
+		return styleStatus.Render(m.status)
+	}
+	if m.viewer != nil {
+		return "j/k scroll  space/b page  [/] prompt  t tools  T thinking  m context  q back"
+	}
 	if m.list.mode == inputFilter {
 		return "type to filter  enter keep  esc clear"
 	}
