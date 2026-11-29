@@ -300,11 +300,11 @@ func TestClickTogglesFoldableLine(t *testing.T) {
 			row = n - v.top
 		}
 	}
-	v.click(row, 30)
+	v.click(row, 0, 30, false)
 	if !strings.Contains(lineTexts(v.lines), "$ Bash  ls") {
 		t.Error("click did not open the run")
 	}
-	v.click(0, 30) // a header line: nothing happens
+	v.click(0, 0, 30, false) // a header line: nothing happens
 }
 
 func TestPromptsHaveNoGutter(t *testing.T) {
@@ -318,11 +318,11 @@ func TestPromptsHaveNoGutter(t *testing.T) {
 
 func TestHoverFollowsTheMouse(t *testing.T) {
 	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
-	v.hover(3, 20)
+	v.hover(3, 5, 20)
 	if v.hoverRow != 3 {
 		t.Errorf("hoverRow = %d", v.hoverRow)
 	}
-	v.hover(25, 20)
+	v.hover(25, 5, 20)
 	if v.hoverRow != -1 {
 		t.Errorf("hover outside the body should clear, got %d", v.hoverRow)
 	}

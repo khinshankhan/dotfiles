@@ -65,6 +65,13 @@ output. Foldable lines light up under the mouse, and each attached image is its
 own line you can click (or select and `e`) to open just that one. A transcript search opens whatever it matches inside. Failed runs are marked `N failed`.
 Pastes longer than ten lines are folded until `t` reaches full.
 
+Web links in a transcript are clickable. They are marked as hyperlinks, so a
+terminal that supports them underlines one under the mouse and opens it on
+cmd-click, and boswell also underlines the link under the pointer and opens it
+on a click (on a line that folds, hold a modifier key so a bare click still
+folds). In terminals that support it the cursor turns into a hand over links
+and foldable lines.
+
 `r` ends boswell and prints something like
 `cd ~/code/app && claude --resume <id>`, also copied to the clipboard.
 

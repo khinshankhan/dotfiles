@@ -10,6 +10,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/charmbracelet/x/ansi"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,8 +69,13 @@ func runTUI(home string) error {
 	if err != nil {
 		return err
 	}
-	if fm, ok := final.(model); ok && fm.resume != "" {
-		fmt.Println(fm.resume)
+	if fm, ok := final.(model); ok {
+		if fm.pointer == "pointer" {
+			fmt.Print(ansi.SetPointerShape("default"))
+		}
+		if fm.resume != "" {
+			fmt.Println(fm.resume)
+		}
 	}
 	return nil
 }

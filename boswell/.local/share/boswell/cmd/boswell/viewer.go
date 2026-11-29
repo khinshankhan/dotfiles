@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/khinshankhan/boswell/session"
 )
 
@@ -34,7 +35,7 @@ type viewerModel struct {
 
 	// hoverRow is the body row under the mouse, or -1. Foldable lines light
 	// up as the pointer crosses them.
-	hoverRow int
+	hoverRow, hoverCol int
 }
 
 // focusRef names a foldable line: its kind and message index. msg is -1
@@ -373,22 +374,54 @@ func (v *viewerModel) openLine(n, height int) string {
 	return ""
 }
 
-// click selects and toggles the foldable line under a mouse click on body
-// row row.
-func (v *viewerModel) click(row, height int) string {
+// click acts on a mouse click at body row row and column col: it opens a
+// link, or selects and toggles the foldable line.
+//
+// A link opens in the browser. On a line that also folds, a bare click
+// folds it, so the link needs a modifier key held.
+func (v *viewerModel) click(row, col, height int, modified bool) string {
 	n := v.top + row
-	if row < 0 || row >= height || n >= len(v.lines) || v.lines[n].fold == foldNone {
+	if row < 0 || row >= height || n >= len(v.lines) {
+		return ""
+	}
+	l := v.lines[n]
+	links := findLinks(l.text)
+	if k := linkAt(l.text, links, col); k >= 0 && (l.fold == foldNone || modified) {
+		if err := openURL(links[k].url); err != nil {
+			return "could not open link: " + err.Error()
+		}
+		return "opened " + links[k].url
+	}
+	if l.fold == foldNone {
 		return ""
 	}
 	return v.openLine(n, height)
 }
 
-// hover records the body row under the mouse, -1 when it is elsewhere.
-func (v *viewerModel) hover(row, height int) {
+// hover records where the mouse is, as a body row (-1 when it is outside
+// the body) and a column.
+func (v *viewerModel) hover(row, col, height int) {
 	if row < 0 || row >= height {
 		row = -1
 	}
-	v.hoverRow = row
+	v.hoverRow, v.hoverCol = row, col
+}
+
+// clickableAt is whether the mouse is over a link or a foldable line.
+func (v viewerModel) clickableAt() bool {
+	if v.hoverRow < 0 {
+		return false
+	}
+	return v.clickableAtRow(v.top+v.hoverRow, v.hoverCol)
+}
+
+// clickableAtRow is clickableAt for line n at screen column col.
+func (v viewerModel) clickableAtRow(n, col int) bool {
+	if n < 0 || n >= len(v.lines) {
+		return false
+	}
+	l := v.lines[n]
+	return l.fold != foldNone || linkAt(l.text, findLinks(l.text), col) >= 0
 }
 
 // updateSearchInput edits the search as you type, jumping to the first
@@ -454,7 +487,12 @@ func (v viewerModel) styleLine(n int) string {
 		hi = styleMatchCur
 	}
 	base := v.baseStyle(l)
-	return paint(l.text, l.spans, base, v.terms, hi)
+	links := findLinks(l.text)
+	hot := -1
+	if len(links) > 0 && v.hoverRow >= 0 && n == v.top+v.hoverRow {
+		hot = linkAt(l.text, links, v.hoverCol)
+	}
+	return paintLinks(l.text, l.spans, links, hot, base, v.terms, hi)
 }
 
 func (v viewerModel) baseStyle(l line) lipgloss.Style {
@@ -590,14 +628,32 @@ func highlight(text string, terms []string, base, hi lipgloss.Style) string {
 // paint styles text with base, adds bold and code styling from spans, and
 // shows every case-insensitive occurrence of a term in hi.
 func paint(text string, spans []span, base lipgloss.Style, terms []string, hi lipgloss.Style) string {
-	if len(spans) == 0 && len(terms) == 0 {
+	return paintLinks(text, spans, nil, -1, base, terms, hi)
+}
+
+// paintLinks is paint with web links: each is drawn as a link and wrapped
+// in an OSC 8 hyperlink, so terminals that support it underline it under
+// the mouse and open it on cmd-click. hot is the index of the link under
+// the mouse, drawn underlined, or -1.
+func paintLinks(text string, spans []span, links []linkSpan, hot int, base lipgloss.Style, terms []string, hi lipgloss.Style) string {
+	if len(spans) == 0 && len(terms) == 0 && len(links) == 0 {
 		return base.Render(text)
 	}
 	const marked attr = 1 << 7
 	attrs := make([]attr, len(text))
+	linkOf := make([]int, len(text)) // 1 + index into links, 0 for none
 	for _, sp := range spans {
 		for k := sp.start; k < sp.end && k < len(attrs); k++ {
 			attrs[k] |= sp.attr
+		}
+	}
+	for n, l := range links {
+		for k := l.start; k < l.end && k < len(attrs); k++ {
+			attrs[k] |= attrLink
+			if n == hot {
+				attrs[k] |= attrHot
+			}
+			linkOf[k] = n + 1
 		}
 	}
 	if lower := strings.ToLower(text); len(lower) == len(text) {
@@ -617,7 +673,7 @@ func paint(text string, spans []span, base lipgloss.Style, terms []string, hi li
 	var b strings.Builder
 	for start := 0; start < len(text); {
 		end := start
-		for end < len(text) && attrs[end] == attrs[start] {
+		for end < len(text) && attrs[end] == attrs[start] && linkOf[end] == linkOf[start] {
 			end++
 		}
 		// Never split inside a multi-byte rune.
@@ -628,12 +684,20 @@ func paint(text string, spans []span, base lipgloss.Style, terms []string, hi li
 		switch a := attrs[start]; {
 		case a&marked != 0:
 			style = hi
+		case a&attrHot != 0:
+			style = styleLinkHot
+		case a&attrLink != 0:
+			style = styleLink
 		case a&attrCode != 0:
 			style = styleCodeInline
 		case a&attrBold != 0:
 			style = base.Bold(true)
 		}
-		b.WriteString(style.Render(text[start:end]))
+		seg := style.Render(text[start:end])
+		if n := linkOf[start]; n > 0 {
+			seg = ansi.SetHyperlink(links[n-1].url) + seg + ansi.ResetHyperlink()
+		}
+		b.WriteString(seg)
 		start = end
 	}
 	return b.String()

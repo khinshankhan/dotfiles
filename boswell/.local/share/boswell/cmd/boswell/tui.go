@@ -25,6 +25,10 @@ type model struct {
 	// noMouse turns off mouse capture, which gives the terminal's own text
 	// selection back.
 	noMouse bool
+
+	// pointer is the mouse cursor shape last asked for: "pointer" over a
+	// link or a foldable line, "default" otherwise, "" before any request.
+	pointer string
 }
 
 type loadedMsg struct {
@@ -137,7 +141,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseWheelMsg:
 		const notch = 3
 		if m.viewer != nil {
-			m.viewer.hover(msg.Y-2, m.bodyHeight())
+			m.viewer.hover(msg.Y-2, msg.X, m.bodyHeight())
 		}
 		switch msg.Button {
 		case tea.MouseWheelUp:
@@ -145,15 +149,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.MouseWheelDown:
 			m.wheel(1, notch)
 		}
+		return m, m.pointerCmd()
 	case tea.MouseClickMsg:
 		// The transcript starts below the two header rows.
 		if m.viewer != nil && msg.Button == tea.MouseLeft {
-			m.status = m.viewer.click(msg.Y-2, m.bodyHeight())
+			m.status = m.viewer.click(msg.Y-2, msg.X, m.bodyHeight(), msg.Mod != 0)
 		}
 	case tea.MouseMotionMsg:
 		if m.viewer != nil {
-			m.viewer.hover(msg.Y-2, m.bodyHeight())
+			m.viewer.hover(msg.Y-2, msg.X, m.bodyHeight())
 		}
+		return m, m.pointerCmd()
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
@@ -174,6 +180,20 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateList(msg)
 	}
 	return m, nil
+}
+
+// pointerCmd switches the mouse cursor to a hand over anything clickable
+// and back, in terminals that support it (others ignore the request).
+func (m *model) pointerCmd() tea.Cmd {
+	want := "default"
+	if m.viewer != nil && !m.noMouse && m.viewer.clickableAt() {
+		want = "pointer"
+	}
+	if want == m.pointer || (m.pointer == "" && want == "default") {
+		return nil
+	}
+	m.pointer = want
+	return tea.Raw(ansi.SetPointerShape(want))
 }
 
 // typing is whether keys are going into an input rather than commands.
@@ -239,7 +259,7 @@ func (m model) updateViewer(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	status, cmd, back := m.viewer.update(msg, m.bodyHeight())
 	if back {
 		m.viewer = nil
-		return m, nil
+		return m, m.pointerCmd()
 	}
 	m.status = status
 	return m, cmd

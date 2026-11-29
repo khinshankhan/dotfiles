@@ -10,6 +10,8 @@ type attr uint8
 const (
 	attrBold attr = 1 << iota
 	attrCode
+	attrLink // a web link
+	attrHot  // the link under the mouse
 )
 
 // span marks bytes [start, end) of a line as bold or inline code.

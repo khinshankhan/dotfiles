@@ -30,6 +30,8 @@ var (
 	styleRule       = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
 	styleCode       = lipgloss.NewStyle().Foreground(lipgloss.Color("180"))
 	styleCodeInline = lipgloss.NewStyle().Foreground(lipgloss.Color("180"))
+	styleLink       = lipgloss.NewStyle().Foreground(lipgloss.Color("75"))
+	styleLinkHot    = lipgloss.NewStyle().Foreground(lipgloss.Color("81")).Underline(true)
 	styleFocus      = lipgloss.NewStyle().Reverse(true)
 	styleGroup      = lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
 	styleGroupErr   = lipgloss.NewStyle().Foreground(lipgloss.Color("174"))

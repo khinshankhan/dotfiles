@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/khinshankhan/boswell/session"
@@ -20,10 +19,7 @@ func openImages(imgs []session.Image) (int, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return 0, err
 	}
-	opener := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		opener = "open"
-	}
+	opener := systemOpener()
 	opened := 0
 	for _, img := range imgs {
 		if len(img.Data) == 0 {
