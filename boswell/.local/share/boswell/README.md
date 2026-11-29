@@ -16,7 +16,10 @@ copied or modified.
 ## The browser
 
 The list shows every session, newest first, with the agent, the directory it
-ran in and its title.
+ran in, its short session id and its title. A green dot marks a session that
+is open right now (orange while it is working a turn). Claude Code reports
+this exactly; for Codex and pi a session counts as live when its log was
+written in the last two minutes.
 
 | key           | action                                              |
 | ------------- | --------------------------------------------------- |
@@ -24,6 +27,8 @@ ran in and its title.
 | `enter`       | open the session                                    |
 | `/`           | filter by agent, directory and title as you type    |
 | `s`           | search the contents of every session                |
+| `o`           | show only open sessions                             |
+| `i`           | copy the session id                                 |
 | `tab` `shift-tab` | switch tab: all, claude, codex, pi (or `1`-`4`) |
 | `r`           | print and copy the command that resumes the session |
 | `esc`         | clear the filter or search                          |
@@ -40,13 +45,19 @@ In an open transcript:
 | `j` `k` `space` `b` | scroll                                        |
 | `[` `]`       | previous and next prompt of yours                   |
 | `/`           | search the transcript; `n` and `N` step through     |
-| `t`           | tool output: short, full, hidden                    |
+| `t`           | tool output: compact, short, full, hidden           |
 | `T`           | show or hide thinking                               |
 | `m`           | show or hide injected context (AGENTS.md and such)  |
 | `o`           | open the images on screen in the system viewer      |
 | `y` `Y`       | copy the message at the top, or the whole transcript|
+| `i`           | copy the session id                                 |
 | `r`           | print and copy the resume command                   |
 | `q` `esc`     | back to the list                                    |
+
+The header shows the full session id, which prompt you are in (`turn 4/12`)
+and how far down the transcript you are. Tool calls are one line each by
+default, with how much output they produced; failed calls show their error.
+Pastes longer than ten lines are folded until `t` reaches full.
 
 `r` ends boswell and prints something like
 `cd ~/code/app && claude --resume <id>`, also copied to the clipboard.
