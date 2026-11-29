@@ -315,3 +315,15 @@ func TestPromptsHaveNoGutter(t *testing.T) {
 		}
 	}
 }
+
+func TestHoverFollowsTheMouse(t *testing.T) {
+	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
+	v.hover(3, 20)
+	if v.hoverRow != 3 {
+		t.Errorf("hoverRow = %d", v.hoverRow)
+	}
+	v.hover(25, 20)
+	if v.hoverRow != -1 {
+		t.Errorf("hover outside the body should clear, got %d", v.hoverRow)
+	}
+}

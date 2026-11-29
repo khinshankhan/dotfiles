@@ -136,6 +136,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.status = ""
 	case tea.MouseWheelMsg:
 		const notch = 3
+		if m.viewer != nil {
+			m.viewer.hover(msg.Y-2, m.bodyHeight())
+		}
 		switch msg.Button {
 		case tea.MouseWheelUp:
 			m.wheel(-1, notch)
@@ -146,6 +149,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// The transcript starts below the two header rows.
 		if m.viewer != nil && msg.Button == tea.MouseLeft {
 			m.viewer.click(msg.Y-2, m.bodyHeight())
+		}
+	case tea.MouseMotionMsg:
+		if m.viewer != nil {
+			m.viewer.hover(msg.Y-2, m.bodyHeight())
 		}
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
@@ -276,7 +283,7 @@ func (m model) View() tea.View {
 	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	if !m.noMouse {
-		v.MouseMode = tea.MouseModeCellMotion
+		v.MouseMode = tea.MouseModeAllMotion
 	}
 	v.WindowTitle = "boswell"
 	return v

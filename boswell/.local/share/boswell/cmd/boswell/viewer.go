@@ -31,6 +31,10 @@ type viewerModel struct {
 	// focus is the folded run or call selected for opening, identified by
 	// what it is so it survives the transcript being laid out again.
 	focus focusRef
+
+	// hoverRow is the body row under the mouse, or -1. Foldable lines light
+	// up as the pointer crosses them.
+	hoverRow int
 }
 
 // focusRef names a foldable line: its kind and message index. msg is -1
@@ -43,7 +47,7 @@ type focusRef struct {
 var noFocus = focusRef{msg: -1}
 
 func newViewer(info session.Info, msgs []session.Message, width int) viewerModel {
-	v := viewerModel{info: info, msgs: msgs, width: width, focus: noFocus,
+	v := viewerModel{info: info, msgs: msgs, width: width, focus: noFocus, hoverRow: -1,
 		disp: display{tools: toolsGrouped, expanded: map[int]bool{}, calls: map[int]bool{}}}
 	v.rebuild(-1)
 	return v
@@ -368,6 +372,14 @@ func (v *viewerModel) click(row, height int) {
 	v.openLine(n, height)
 }
 
+// hover records the body row under the mouse, -1 when it is elsewhere.
+func (v *viewerModel) hover(row, height int) {
+	if row < 0 || row >= height {
+		row = -1
+	}
+	v.hoverRow = row
+}
+
 // updateSearchInput edits the search as you type, jumping to the first
 // match each keystroke. Esc puts the screen back where it was.
 func (v *viewerModel) updateSearchInput(msg tea.KeyPressMsg, height int) {
@@ -418,7 +430,8 @@ func (v viewerModel) styleLine(n int) string {
 	if l.kind == lineBlank {
 		return ""
 	}
-	if l.fold != foldNone && v.focus.kind == l.fold && v.focus.msg == l.msg {
+	if l.fold != foldNone && (n == v.top+v.hoverRow && v.hoverRow >= 0 ||
+		v.focus.kind == l.fold && v.focus.msg == l.msg) {
 		return styleFocus.Render(l.text)
 	}
 	if l.kind == lineHeaderUser {
