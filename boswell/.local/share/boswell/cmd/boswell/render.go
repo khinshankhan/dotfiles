@@ -274,25 +274,25 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			speaker = person
 			for _, b := range userBlocks(m.Text) {
 				if !b.pasted {
-					for _, l := range wrapProse(strings.Join(b.lines, "\n"), width-2) {
-						add("| "+l, lineUserText, i)
+					for _, l := range wrapProse(strings.Join(b.lines, "\n"), width-4) {
+						add("  "+l, lineUserText, i)
 					}
 					continue
 				}
-				add(fmt.Sprintf("| [pasted text, %s]", plural(len(b.lines), "line")), linePasteHead, i)
+				add(fmt.Sprintf("  [pasted text, %s]", plural(len(b.lines), "line")), linePasteHead, i)
 				shown := b.lines
 				if d.tools != toolsFull && len(shown) > shortPasteLines {
 					shown = shown[:shortPasteLines]
 				}
-				for _, l := range wrapProse(strings.Join(shown, "\n"), width-2) {
-					add("| "+l, linePasted, i)
+				for _, l := range wrapProse(strings.Join(shown, "\n"), width-4) {
+					add("  "+l, linePasted, i)
 				}
 				if len(shown) < len(b.lines) {
-					add(fmt.Sprintf("| ... %d more lines (t to expand)", len(b.lines)-len(shown)), lineFold, i)
+					add(fmt.Sprintf("  ... %d more lines (t to expand)", len(b.lines)-len(shown)), lineFold, i)
 				}
 			}
 			for n, img := range m.Images {
-				add("| "+imageLabel(n+1, img), lineImage, i)
+				add("  "+imageLabel(n+1, img), lineImage, i)
 			}
 		case session.KindAssistant:
 			if speaker != agent {

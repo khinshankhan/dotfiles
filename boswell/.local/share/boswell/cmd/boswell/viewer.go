@@ -421,14 +421,15 @@ func (v viewerModel) styleLine(n int) string {
 	if l.fold != foldNone && v.focus.kind == l.fold && v.focus.msg == l.msg {
 		return styleFocus.Render(l.text)
 	}
+	if l.kind == lineHeaderUser {
+		name, rest, _ := strings.Cut(l.text, "  ")
+		return styleUser.Render(name) + styleDim.Render("  "+rest)
+	}
 	hi := styleMatch
 	if len(v.matches) > 0 && v.matches[v.current] == n {
 		hi = styleMatchCur
 	}
 	base := v.baseStyle(l)
-	if l.kind == lineUserText || l.kind == linePasted || l.kind == linePasteHead {
-		return styleUser.Render("|") + paint(strings.TrimPrefix(l.text, "|"), nil, base, v.terms, hi)
-	}
 	return paint(l.text, l.spans, base, v.terms, hi)
 }
 

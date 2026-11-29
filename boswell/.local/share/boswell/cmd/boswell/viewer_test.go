@@ -306,3 +306,12 @@ func TestClickTogglesFoldableLine(t *testing.T) {
 	}
 	v.click(0, 30) // a header line: nothing happens
 }
+
+func TestPromptsHaveNoGutter(t *testing.T) {
+	msgs := []session.Message{{Kind: session.KindUser, Text: "hello there"}}
+	for _, l := range buildLines(msgs, session.Claude, display{}, 80) {
+		if strings.HasPrefix(l.text, "|") {
+			t.Errorf("prompt line has a gutter: %q", l.text)
+		}
+	}
+}
