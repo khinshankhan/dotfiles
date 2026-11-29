@@ -96,7 +96,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.list.scrollIntoView(m.bodyHeight())
 		if m.viewer != nil {
-			m.viewer.width = m.width
+			m.viewer.width = m.width - 2
 			m.viewer.rebuild(m.viewer.messageAtTop())
 			m.viewer.clamp(m.bodyHeight())
 		}
@@ -108,6 +108,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(readLive(m.home), tick())
 	case liveMsg:
 		m.list.setLive(msg.live)
+		if m.viewer != nil {
+			m.viewer.live = m.list.activity(m.viewer.info)
+		}
 	case searchedMsg:
 		// A newer search may have replaced this one while it ran.
 		if m.list.pending && msg.query == strings.TrimSpace(m.list.input) {
@@ -118,7 +121,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = "could not open session: " + msg.err.Error()
 			break
 		}
-		v := newViewer(msg.info, msg.msgs, m.width)
+		v := newViewer(msg.info, msg.msgs, m.width-2)
+		v.live = m.list.activity(msg.info)
 		if msg.hit != nil && msg.hit.Message >= 0 {
 			v.top = v.lineOfMessage(msg.hit.Message)
 			v.setQuery(msg.query, true, m.bodyHeight())
@@ -147,6 +151,13 @@ func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if prev == inputNone && msg.String() == "r" {
 		if info, ok := m.list.selected(); ok {
 			return m.requestResume(info)
+		}
+		return m, nil
+	}
+	if prev == inputNone && msg.String() == "i" {
+		if info, ok := m.list.selected(); ok {
+			m.status = "copied session id " + info.ID()
+			return m, copyToClipboard(info.ID())
 		}
 		return m, nil
 	}
@@ -193,6 +204,14 @@ func (m model) View() tea.View {
 			top[1] = m.viewer.details(m.bodyHeight())
 		}
 		body = m.viewer.viewLines(m.bodyHeight())
+		if bar := m.viewer.scrollbar(m.bodyHeight()); bar != nil && m.width > 2 {
+			for len(body) < len(bar) {
+				body = append(body, "")
+			}
+			for r := range body {
+				body[r] = fit(ansi.Truncate(body[r], m.width-2, ""), m.width-2) + " " + bar[r]
+			}
+		}
 	} else {
 		top[0] = styleTitle.Render("boswell") + "  " + m.list.tabBar()
 		top[1] = m.inputLine()
@@ -237,7 +256,7 @@ func (m model) footer() string {
 		if m.viewer.searching {
 			return "type to search  enter keep  esc cancel"
 		}
-		return "j/k scroll  / search  [/] prompt  t tools  T think  m context  o image  y copy  r resume  q back"
+		return "j/k scroll  [/] prompt  / search  t tools  T think  m context  o image  y copy  i id  r resume  q back"
 	}
 	switch m.list.mode {
 	case inputFilter:
@@ -245,5 +264,5 @@ func (m model) footer() string {
 	case inputSearch:
 		return "words must all appear  enter search  esc cancel"
 	}
-	return "j/k move  enter open  / filter  s search contents  o open only  tab/1-4 agent  r resume  q quit"
+	return "j/k move  enter open  / filter  s search contents  o open only  tab/1-4 agent  i id  r resume  q quit"
 }

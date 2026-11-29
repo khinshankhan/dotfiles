@@ -2,8 +2,8 @@ package main
 
 import (
 	"strings"
-	"time"
 	"testing"
+	"time"
 
 	"github.com/khinshankhan/boswell/session"
 )
@@ -182,5 +182,30 @@ func TestCompactToolsReadAsAConversation(t *testing.T) {
 	}
 	if strings.Contains(all, "| a") {
 		t.Errorf("successful output should be collapsed in compact mode:\n%s", all)
+	}
+}
+
+func TestScrollbarAndTurn(t *testing.T) {
+	var msgs []session.Message
+	for range 10 {
+		msgs = append(msgs, session.Message{Kind: session.KindUser, Text: "q"}, session.Message{Kind: session.KindAssistant, Text: "a"})
+	}
+	v := newViewer(session.Info{Source: session.Claude}, msgs, 80)
+	if bar := v.scrollbar(len(v.lines) + 1); bar != nil {
+		t.Error("scrollbar shown although everything fits")
+	}
+	const height = 10
+	bar := v.scrollbar(height)
+	if len(bar) != height || !strings.Contains(bar[0], "█") {
+		t.Fatalf("scrollbar at the top = %q", bar)
+	}
+	v.top = len(v.lines) - height
+	bar = v.scrollbar(height)
+	if !strings.Contains(bar[height-1], "█") {
+		t.Errorf("scrollbar at the bottom = %q", bar)
+	}
+	v.jumpUser(1, height)
+	if cur, total := v.turn(); total != 10 || cur < 1 {
+		t.Errorf("turn = %d/%d", cur, total)
 	}
 }

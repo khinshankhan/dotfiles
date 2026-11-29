@@ -13,6 +13,7 @@ import (
 // viewerModel shows one session as a scrollable transcript.
 type viewerModel struct {
 	info  session.Info
+	live  session.Activity
 	msgs  []session.Message
 	disp  display
 	lines []line
@@ -200,6 +201,9 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 			return "could not open image: " + err.Error(), nil, false
 		}
 		return fmt.Sprintf("opened %d image(s)", opened), nil, false
+	case "i":
+		id := v.info.ID()
+		return "copied session id " + id, copyToClipboard(id), false
 	case "y":
 		i := v.messageAtTop()
 		if i < 0 {
@@ -349,26 +353,36 @@ func (v viewerModel) baseStyle(l line) lipgloss.Style {
 }
 
 func (v viewerModel) header() string {
-	return styleTitle.Render(v.info.Title)
+	return styleTitle.Render(v.info.Title) + "  " + activityLabel(v.live, 0)
+}
+
+// turn is which prompt the top of the screen is in, and how many there are.
+func (v viewerModel) turn() (cur, total int) {
+	at := v.messageAtTop()
+	for i, m := range v.msgs {
+		if m.Kind == session.KindUser {
+			total++
+			if i <= at {
+				cur = total
+			}
+		}
+	}
+	return max(cur, min(1, total)), total
 }
 
 // details is the line under the title: who, where, when, how long, and how
 // far down you are.
 func (v viewerModel) details(height int) string {
-	prompts := 0
-	for _, m := range v.msgs {
-		if m.Kind == session.KindUser {
-			prompts++
-		}
-	}
+	cur, prompts := v.turn()
 	started := v.info.Started
 	if len(v.msgs) > 0 && !v.msgs[0].Time.IsZero() {
 		started = v.msgs[0].Time
 	}
 	parts := []string{
 		sourceStyle(v.info.Source).Bold(true).Render(string(v.info.Source)),
+		styleDim.Render(v.info.ID()),
+		styleDim.Render(fmt.Sprintf("turn %d/%d", cur, prompts)),
 		styleDim.Render(v.position(height)),
-		styleDim.Render(plural(prompts, "prompt")),
 		styleDim.Render(started.Local().Format("Jan _2 2006 15:04")),
 		styleDim.Render(homeShort(v.info.CWD)),
 	}
@@ -380,6 +394,26 @@ func (v viewerModel) position(height int) string {
 		return "all"
 	}
 	return fmt.Sprintf("%d%%", min(100, (v.top+height)*100/len(v.lines)))
+}
+
+// scrollbar is one cell per body row: a thumb sized and placed to show
+// which part of the transcript is on screen. Nil when it all fits.
+func (v viewerModel) scrollbar(height int) []string {
+	total := len(v.lines)
+	if total <= height || height < 2 {
+		return nil
+	}
+	thumb := max(1, height*height/total)
+	start := v.top * (height - thumb) / max(1, total-height)
+	bar := make([]string, height)
+	for r := range bar {
+		if r >= start && r < start+thumb {
+			bar[r] = styleDim.Render("█")
+		} else {
+			bar[r] = styleRule.Render("│")
+		}
+	}
+	return bar
 }
 
 // highlight styles text with base, and every case-insensitive occurrence of

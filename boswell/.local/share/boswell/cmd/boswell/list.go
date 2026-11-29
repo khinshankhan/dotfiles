@@ -390,18 +390,24 @@ func (l listModel) viewRows(width, bodyHeight int) []string {
 	return out
 }
 
-// activityLabel is the marker for an open session, padded to w columns so
-// the columns after it line up whether or not the session is open.
+// activityLabel is the marker for an open session, padded to w columns (when
+// w is not 0) so the columns after it line up whether or not it is open.
 func activityLabel(a session.Activity, w int) string {
+	pad := func(s string) string {
+		if w == 0 {
+			return s
+		}
+		return fit(s, w)
+	}
 	switch a {
 	case session.Busy:
-		return styleBusy.Render(fit("● busy", w))
+		return styleBusy.Render(pad("● busy"))
 	case session.Idle:
-		return styleLive.Render(fit("● open", w))
+		return styleLive.Render(pad("● open"))
 	case session.Recent:
-		return styleLive.Render(fit("● live", w))
+		return styleLive.Render(pad("● live"))
 	}
-	return fit("", w)
+	return pad("")
 }
 
 // formatAge is how long ago t was, coarse enough to scan down a column.
