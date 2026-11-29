@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/khinshankhan/boswell/session"
@@ -13,17 +14,21 @@ import (
 type toolMode int
 
 const (
-	toolsShort  toolMode = iota // the call on one line, the first lines of output
-	toolsFull                   // everything
-	toolsHidden                 // conversation only
+	toolsCompact toolMode = iota // one line per call, output only when it failed
+	toolsShort                   // the call on one line, the first lines of output
+	toolsFull                    // everything
+	toolsHidden                  // conversation only
 )
 
+const toolModes = 4
+
 func (t toolMode) String() string {
-	return [...]string{"short", "full", "hidden"}[t]
+	return [...]string{"compact", "short", "full", "hidden"}[t]
 }
 
 const (
 	shortOutputLines = 6
+	errorOutputLines = 4
 	shortPasteLines  = 10
 )
 
@@ -140,7 +145,27 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 	add := func(text string, kind lineKind, msg int) {
 		out = append(out, line{text: text, kind: kind, msg: msg})
 	}
-	prevKind := session.Kind(-1)
+	// result is each call's output, so a compact call line can say how much
+	// output it produced.
+	result := map[string]int{}
+	for i, m := range msgs {
+		if m.Kind == session.KindToolResult && m.CallID != "" {
+			if _, seen := result[m.CallID]; !seen {
+				result[m.CallID] = i
+			}
+		}
+	}
+	// speaker is who the last thing shown belongs to. The agent's text,
+	// thinking and tool calls all count as the agent, so its name appears
+	// once per turn rather than after every tool call.
+	const (
+		nobody = iota
+		person
+		agent
+		other
+	)
+	speaker, prevKind, turn := nobody, session.Kind(-1), 0
+	var last time.Time
 	for _, i := range order(msgs) {
 		m := msgs[i]
 		if !d.visible(m) {
@@ -152,10 +177,16 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 		}
 		switch m.Kind {
 		case session.KindUser:
+			turn++
 			add("", lineBlank, -1)
 			add(strings.Repeat("-", width), lineRule, -1)
 			add("", lineBlank, -1)
-			add("you"+stamp, lineHeaderUser, i)
+			gap := ""
+			if !last.IsZero() && !m.Time.IsZero() && m.Time.Sub(last) >= time.Minute {
+				gap = "  (+" + formatSpan(m.Time.Sub(last)) + ")"
+			}
+			add(fmt.Sprintf("you  #%d%s%s", turn, stamp, gap), lineHeaderUser, i)
+			speaker = person
 			for _, b := range userBlocks(m.Text) {
 				if !b.pasted {
 					for _, l := range wrap(strings.Join(b.lines, "\n"), width-2) {
@@ -179,12 +210,13 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 				add("| "+imageLabel(n+1, img), lineImage, i)
 			}
 		case session.KindAssistant:
-			if prevKind != session.KindAssistant {
+			if speaker != agent {
 				add("", lineBlank, -1)
 				add(string(src)+stamp, lineHeaderAgent, i)
 			} else {
 				add("", lineBlank, i)
 			}
+			speaker = agent
 			for _, l := range markdown(m.Text, width-2) {
 				shifted := make([]span, len(l.spans))
 				for k, sp := range l.spans {
@@ -193,12 +225,18 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 				out = append(out, line{text: "  " + l.text, kind: l.kind, msg: i, spans: shifted})
 			}
 		case session.KindThinking:
+			if speaker != agent {
+				add("", lineBlank, -1)
+				add(string(src)+stamp, lineHeaderAgent, i)
+			}
+			speaker = agent
 			add("", lineBlank, -1)
 			add("  thinking", lineHeaderOther, i)
 			for _, l := range wrap(m.Text, width-4) {
 				add("    "+l, lineThinking, i)
 			}
 		case session.KindMeta:
+			speaker = other
 			add("", lineBlank, -1)
 			name := "context"
 			if m.Name != "" {
@@ -209,16 +247,34 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 				add("    "+l, lineMeta, i)
 			}
 		case session.KindToolCall:
-			// Space a call off from the output of the one before it.
+			if speaker != agent {
+				add("", lineBlank, -1)
+				add(string(src)+stamp, lineHeaderAgent, i)
+			}
+			speaker = agent
+			// Space a call off from what came before. Compact calls sit
+			// together as a list.
 			if prevKind != session.KindToolCall || d.tools == toolsFull {
 				add("", lineBlank, -1)
 			}
-			if d.tools == toolsFull {
+			switch d.tools {
+			case toolsFull:
 				add("  $ "+m.Name, lineToolCall, i)
 				for _, l := range wrap(m.Text, width-6) {
 					add("      "+l, lineToolCall, i)
 				}
-			} else {
+			case toolsCompact:
+				text, kind := "  $ "+m.Name+"  "+m.Summary, lineToolCall
+				note := ""
+				if ri, ok := result[m.CallID]; ok {
+					if msgs[ri].IsError {
+						note, kind = "failed", lineToolErr
+					} else if n := countLines(msgs[ri].Text); n > 0 {
+						note = plural(n, "line")
+					}
+				}
+				add(compactCall(sanitize(text), note, width), kind, i)
+			default:
 				add(ansi.Truncate(sanitize("  $ "+m.Name+"  "+m.Summary), width, "..."), lineToolCall, i)
 			}
 		case session.KindToolResult:
@@ -231,7 +287,13 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 				ls = []string{"(no output)"}
 			}
 			shown := ls
-			if d.tools == toolsShort && len(ls) > shortOutputLines {
+			switch {
+			case d.tools == toolsCompact && !m.IsError:
+				// The call line already says how much output there was.
+				continue
+			case d.tools == toolsCompact && len(ls) > errorOutputLines:
+				shown = ls[:errorOutputLines]
+			case d.tools == toolsShort && len(ls) > shortOutputLines:
 				shown = ls[:shortOutputLines]
 			}
 			for _, l := range shown {
@@ -242,6 +304,9 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			}
 		}
 		prevKind = m.Kind
+		if !m.Time.IsZero() {
+			last = m.Time
+		}
 	}
 	for len(out) > 0 && out[0].kind == lineBlank {
 		out = out[1:]
@@ -314,4 +379,39 @@ func userBlocks(text string) []textBlock {
 	}
 	flush()
 	return out
+}
+
+// compactCall is a tool call on one row with a note about its output pushed
+// to the right edge.
+func compactCall(text, note string, width int) string {
+	if note == "" {
+		return ansi.Truncate(text, width, "...")
+	}
+	room := width - len(note) - 2
+	text = ansi.Truncate(text, room, "...")
+	pad := max(2, width-ansi.StringWidth(text)-len(note))
+	return text + strings.Repeat(" ", pad) + note
+}
+
+func countLines(s string) int {
+	s = strings.TrimRight(s, "\n")
+	if s == "" {
+		return 0
+	}
+	return strings.Count(s, "\n") + 1
+}
+
+// formatSpan is a duration in the one or two units that matter: 4m, 2h 10m.
+func formatSpan(d time.Duration) string {
+	switch {
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		h, m := int(d.Hours()), int(d.Minutes())%60
+		if m == 0 {
+			return fmt.Sprintf("%dh", h)
+		}
+		return fmt.Sprintf("%dh %dm", h, m)
+	}
+	return fmt.Sprintf("%dd", int(d.Hours()/24))
 }

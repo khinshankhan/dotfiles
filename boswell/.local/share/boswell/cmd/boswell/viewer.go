@@ -29,7 +29,7 @@ type viewerModel struct {
 }
 
 func newViewer(info session.Info, msgs []session.Message, width int) viewerModel {
-	v := viewerModel{info: info, msgs: msgs, width: width, disp: display{tools: toolsShort}}
+	v := viewerModel{info: info, msgs: msgs, width: width, disp: display{tools: toolsCompact}}
 	v.rebuild(-1)
 	return v
 }
@@ -233,7 +233,7 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 		v.jumpUser(-1, height)
 	case "t":
 		anchor := v.messageAtTop()
-		v.disp.tools = (v.disp.tools + 1) % 3
+		v.disp.tools = (v.disp.tools + 1) % toolModes
 		v.rebuild(anchor)
 		v.clamp(height)
 		return "tools: " + v.disp.tools.String(), nil, false

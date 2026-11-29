@@ -154,7 +154,7 @@ func runCat(home, path string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Print(plainText(msgs, info.Source, display{tools: toolsShort}, 100))
+	fmt.Print(plainText(msgs, info.Source, display{tools: toolsCompact}, 100))
 	return nil
 }
 

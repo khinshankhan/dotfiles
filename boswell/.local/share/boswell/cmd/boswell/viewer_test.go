@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"time"
 	"testing"
 
 	"github.com/khinshankhan/boswell/session"
@@ -147,5 +148,39 @@ func TestUserBlocksMarkPastesAndDropTags(t *testing.T) {
 	}
 	if blocks[2].pasted || blocks[2].lines[0] != "thanks" {
 		t.Errorf("trailing block = %+v", blocks[2])
+	}
+}
+
+func TestCompactToolsReadAsAConversation(t *testing.T) {
+	at := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
+	msgs := []session.Message{
+		{Kind: session.KindUser, Time: at, Text: "fix it"},
+		{Kind: session.KindAssistant, Time: at, Text: "looking"},
+		{Kind: session.KindToolCall, Name: "Bash", Summary: "ls", CallID: "1"},
+		{Kind: session.KindToolResult, CallID: "1", Text: "a\nb\nc"},
+		{Kind: session.KindToolCall, Name: "Bash", Summary: "false", CallID: "2"},
+		{Kind: session.KindToolResult, CallID: "2", Text: "boom", IsError: true},
+		{Kind: session.KindAssistant, Time: at, Text: "done"},
+		{Kind: session.KindUser, Time: at.Add(5 * time.Minute), Text: "thanks"},
+	}
+	var text []string
+	agentHeaders := 0
+	for _, l := range buildLines(msgs, session.Claude, display{tools: toolsCompact}, 80) {
+		text = append(text, l.text)
+		if l.kind == lineHeaderAgent {
+			agentHeaders++
+		}
+	}
+	all := strings.Join(text, "\n")
+	if agentHeaders != 1 {
+		t.Errorf("agent header shown %d times, want once per turn:\n%s", agentHeaders, all)
+	}
+	for _, want := range []string{"you  #1", "you  #2", "(+5m)", "3 lines", "failed", "| boom"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("transcript is missing %q:\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "| a") {
+		t.Errorf("successful output should be collapsed in compact mode:\n%s", all)
 	}
 }
