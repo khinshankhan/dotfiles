@@ -21,6 +21,10 @@ type model struct {
 	// resume is set when the person asked to reopen a session; main prints
 	// it after the TUI has restored the terminal.
 	resume string
+
+	// noMouse turns off mouse capture, which gives the terminal's own text
+	// selection back.
+	noMouse bool
 }
 
 type loadedMsg struct {
@@ -130,9 +134,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		v.clamp(m.bodyHeight())
 		m.viewer = &v
 		m.status = ""
+	case tea.MouseWheelMsg:
+		const notch = 3
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			m.wheel(-1, notch)
+		case tea.MouseWheelDown:
+			m.wheel(1, notch)
+		}
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
+		}
+		if msg.String() == "M" && !m.typing() {
+			m.noMouse = !m.noMouse
+			if m.noMouse {
+				m.status = "mouse off: drag to select text (M to turn back on)"
+			} else {
+				m.status = "mouse on: wheel scrolls (M to turn off and select text)"
+			}
+			return m, nil
 		}
 		m.status = ""
 		if m.viewer != nil {
@@ -141,6 +162,25 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateList(msg)
 	}
 	return m, nil
+}
+
+// typing is whether keys are going into an input rather than commands.
+func (m model) typing() bool {
+	if m.viewer != nil {
+		return m.viewer.searching
+	}
+	return m.list.mode != inputNone
+}
+
+// wheel scrolls the transcript, or moves the list selection.
+func (m *model) wheel(dir, notch int) {
+	if m.viewer != nil {
+		m.viewer.scroll(dir*notch, m.bodyHeight())
+		return
+	}
+	if m.list.mode == inputNone {
+		m.list.move(dir, m.bodyHeight())
+	}
 }
 
 func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -230,6 +270,9 @@ func (m model) View() tea.View {
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
+	if !m.noMouse {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
 	v.WindowTitle = "boswell"
 	return v
 }

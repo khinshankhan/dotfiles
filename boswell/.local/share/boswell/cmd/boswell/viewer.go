@@ -356,6 +356,23 @@ func (v viewerModel) header() string {
 	return styleTitle.Render(v.info.Title) + "  " + activityLabel(v.live, 0)
 }
 
+// currentPrompt is the first line of the prompt the top of the screen is
+// under, so a long answer never loses the question it belongs to.
+func (v viewerModel) currentPrompt() string {
+	at := v.messageAtTop()
+	for i := min(at, len(v.msgs)-1); i >= 0; i-- {
+		if v.msgs[i].Kind == session.KindUser {
+			for _, b := range userBlocks(v.msgs[i].Text) {
+				if !b.pasted && len(b.lines) > 0 {
+					return strings.Join(strings.Fields(b.lines[0]), " ")
+				}
+			}
+			return "(pasted text)"
+		}
+	}
+	return ""
+}
+
 // turn is which prompt the top of the screen is in, and how many there are.
 func (v viewerModel) turn() (cur, total int) {
 	at := v.messageAtTop()
@@ -383,9 +400,14 @@ func (v viewerModel) details(height int) string {
 		styleDim.Render(v.info.ID()),
 		styleDim.Render(fmt.Sprintf("turn %d/%d", cur, prompts)),
 		styleDim.Render(v.position(height)),
+	}
+	if p := v.currentPrompt(); p != "" {
+		parts = append(parts, styleUser.Render("you: ")+styleDim.Render(p))
+	}
+	parts = append(parts,
 		styleDim.Render(started.Local().Format("Jan _2 2006 15:04")),
 		styleDim.Render(homeShort(v.info.CWD)),
-	}
+	)
 	return strings.Join(parts, styleDim.Render("  "))
 }
 
