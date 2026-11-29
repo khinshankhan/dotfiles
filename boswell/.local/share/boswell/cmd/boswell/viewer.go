@@ -42,6 +42,7 @@ type viewerModel struct {
 type focusRef struct {
 	kind foldKind
 	msg  int
+	arg  int
 }
 
 var noFocus = focusRef{msg: -1}
@@ -293,7 +294,7 @@ func (v viewerModel) focusLine() int {
 		return -1
 	}
 	for n, l := range v.lines {
-		if l.fold == v.focus.kind && l.msg == v.focus.msg {
+		if l.fold == v.focus.kind && l.msg == v.focus.msg && l.arg == v.focus.arg {
 			return n
 		}
 	}
@@ -313,7 +314,7 @@ func (v *viewerModel) selectFold(dir, height int) string {
 	}
 	for n := from + dir; n >= 0 && n < len(v.lines); n += dir {
 		if l := v.lines[n]; l.fold != foldNone {
-			v.focus = focusRef{l.fold, l.msg}
+			v.focus = focusRef{l.fold, l.msg, l.arg}
 			if n < v.top || n >= v.top+height {
 				v.top = n - height/3
 				v.clamp(height)
@@ -346,6 +347,16 @@ func (v *viewerModel) openLine(n, height int) string {
 	l := v.lines[n]
 	row := n - v.top
 	switch l.fold {
+	case foldImage:
+		v.focus = focusRef{l.fold, l.msg, l.arg}
+		imgs := v.msgs[l.msg].Images
+		if l.arg >= len(imgs) {
+			return ""
+		}
+		if _, err := openImages(imgs[l.arg : l.arg+1]); err != nil {
+			return "could not open image: " + err.Error()
+		}
+		return fmt.Sprintf("opened image %d", l.arg+1)
 	case foldGroup:
 		v.disp.expanded[l.msg] = !v.disp.expanded[l.msg]
 	case foldCall:
@@ -353,7 +364,7 @@ func (v *viewerModel) openLine(n, height int) string {
 	default:
 		return ""
 	}
-	v.focus = focusRef{l.fold, l.msg}
+	v.focus = focusRef{l.fold, l.msg, l.arg}
 	v.rebuild(-1)
 	if nn := v.focusLine(); nn >= 0 {
 		v.top = nn - row
@@ -364,12 +375,12 @@ func (v *viewerModel) openLine(n, height int) string {
 
 // click selects and toggles the foldable line under a mouse click on body
 // row row.
-func (v *viewerModel) click(row, height int) {
+func (v *viewerModel) click(row, height int) string {
 	n := v.top + row
 	if row < 0 || row >= height || n >= len(v.lines) || v.lines[n].fold == foldNone {
-		return
+		return ""
 	}
-	v.openLine(n, height)
+	return v.openLine(n, height)
 }
 
 // hover records the body row under the mouse, -1 when it is elsewhere.
@@ -431,7 +442,7 @@ func (v viewerModel) styleLine(n int) string {
 		return ""
 	}
 	if l.fold != foldNone && (n == v.top+v.hoverRow && v.hoverRow >= 0 ||
-		v.focus.kind == l.fold && v.focus.msg == l.msg) {
+		v.focus.kind == l.fold && v.focus.msg == l.msg && v.focus.arg == l.arg) {
 		return styleFocus.Render(l.text)
 	}
 	if l.kind == lineHeaderUser {

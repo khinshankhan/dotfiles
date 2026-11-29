@@ -327,3 +327,17 @@ func TestHoverFollowsTheMouse(t *testing.T) {
 		t.Errorf("hover outside the body should clear, got %d", v.hoverRow)
 	}
 }
+
+func TestEachImageIsItsOwnClickTarget(t *testing.T) {
+	img := session.Image{MediaType: "image/png", Data: make([]byte, 2048)}
+	msgs := []session.Message{{Kind: session.KindUser, Text: "two shots", Images: []session.Image{img, img, {MediaType: "image/png"}}}}
+	var args []int
+	for _, l := range buildLines(msgs, session.Claude, display{}, 80) {
+		if l.fold == foldImage {
+			args = append(args, l.arg)
+		}
+	}
+	if len(args) != 2 || args[0] != 0 || args[1] != 1 {
+		t.Errorf("image targets = %v, want [0 1] (an image that was not stored has nothing to open)", args)
+	}
+}

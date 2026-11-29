@@ -148,7 +148,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		// The transcript starts below the two header rows.
 		if m.viewer != nil && msg.Button == tea.MouseLeft {
-			m.viewer.click(msg.Y-2, m.bodyHeight())
+			m.status = m.viewer.click(msg.Y-2, m.bodyHeight())
 		}
 	case tea.MouseMotionMsg:
 		if m.viewer != nil {

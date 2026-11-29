@@ -80,6 +80,8 @@ type line struct {
 	// fold says what opening this line does: nothing, open the folded run
 	// of calls it heads, or open the one call it shows.
 	fold foldKind
+	// arg picks one of several things a line can open: which image.
+	arg int
 }
 
 type foldKind int
@@ -88,6 +90,7 @@ const (
 	foldNone foldKind = iota
 	foldGroup
 	foldCall
+	foldImage // opens one attached image in the system viewer
 )
 
 // visible reports whether a message shows under the current toggles.
@@ -293,6 +296,10 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			}
 			for n, img := range m.Images {
 				add("  "+imageLabel(n+1, img), lineImage, i)
+				if len(img.Data) > 0 {
+					foldable(foldImage)
+					out[len(out)-1].arg = n
+				}
 			}
 		case session.KindAssistant:
 			if speaker != agent {
