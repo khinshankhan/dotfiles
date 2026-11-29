@@ -14,16 +14,17 @@ import (
 type toolMode int
 
 const (
-	toolsCompact toolMode = iota // one line per call, output only when it failed
+	toolsGrouped toolMode = iota // each run of calls folded into one summary line
+	toolsCompact                 // one line per call, output only when it failed
 	toolsShort                   // the call on one line, the first lines of output
 	toolsFull                    // everything
 	toolsHidden                  // conversation only
 )
 
-const toolModes = 4
+const toolModes = 5
 
 func (t toolMode) String() string {
-	return [...]string{"compact", "short", "full", "hidden"}[t]
+	return [...]string{"grouped", "compact", "short", "full", "hidden"}[t]
 }
 
 const (
@@ -36,6 +37,11 @@ type display struct {
 	tools    toolMode
 	thinking bool
 	meta     bool
+	// expanded holds the groups opened by hand, by the index of their first
+	// message. terms are the search words: a group that contains one opens
+	// itself so the match can be seen.
+	expanded map[int]bool
+	terms    []string
 }
 
 type lineKind int
@@ -52,6 +58,8 @@ const (
 	lineMeta
 	lineFold
 	lineBlank
+	lineGroup
+	lineGroupErr
 	lineRule
 	lineUserText
 	lineCode
@@ -166,15 +174,44 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 	)
 	speaker, prevKind, turn := nobody, session.Kind(-1), 0
 	var last time.Time
-	for _, i := range order(msgs) {
+	ordered := order(msgs)
+	var groups map[int]*group
+	if d.tools == toolsGrouped {
+		groups = groupRuns(msgs, ordered, d)
+	}
+	mode := d.tools
+	if mode == toolsGrouped {
+		mode = toolsCompact
+	}
+	for _, i := range ordered {
 		m := msgs[i]
 		if !d.visible(m) {
 			continue
 		}
-		stamp := ""
-		if !m.Time.IsZero() {
-			stamp = "  " + m.Time.Local().Format("Jan _2 15:04")
+		if g := groups[i]; g != nil {
+			open := d.expanded[g.first] || g.matches(msgs, d.terms)
+			if i == g.first {
+				if speaker != agent {
+					add("", lineBlank, -1)
+					add(string(src)+stampOf(m), lineHeaderAgent, i)
+				}
+				speaker = agent
+				add("", lineBlank, -1)
+				marker, kind := "> ", lineGroup
+				if open {
+					marker = "v "
+				}
+				if g.failed > 0 {
+					kind = lineGroupErr
+				}
+				add(ansi.Truncate("  "+marker+g.summary(msgs), width, "..."), kind, i)
+			}
+			if !open {
+				prevKind = m.Kind
+				continue
+			}
 		}
+		stamp := stampOf(m)
 		switch m.Kind {
 		case session.KindUser:
 			turn++
@@ -254,10 +291,10 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			speaker = agent
 			// Space a call off from what came before. Compact calls sit
 			// together as a list.
-			if prevKind != session.KindToolCall || d.tools == toolsFull {
+			if (prevKind != session.KindToolCall || mode == toolsFull) && groups[i] == nil {
 				add("", lineBlank, -1)
 			}
-			switch d.tools {
+			switch mode {
 			case toolsFull:
 				add("  $ "+m.Name, lineToolCall, i)
 				for _, l := range wrap(m.Text, width-6) {
@@ -288,12 +325,12 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			}
 			shown := ls
 			switch {
-			case d.tools == toolsCompact && !m.IsError:
+			case mode == toolsCompact && !m.IsError:
 				// The call line already says how much output there was.
 				continue
-			case d.tools == toolsCompact && len(ls) > errorOutputLines:
+			case mode == toolsCompact && len(ls) > errorOutputLines:
 				shown = ls[:errorOutputLines]
-			case d.tools == toolsShort && len(ls) > shortOutputLines:
+			case mode == toolsShort && len(ls) > shortOutputLines:
 				shown = ls[:shortOutputLines]
 			}
 			for _, l := range shown {
@@ -414,4 +451,129 @@ func formatSpan(d time.Duration) string {
 		return fmt.Sprintf("%dh %dm", h, m)
 	}
 	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+func stampOf(m session.Message) string {
+	if m.Time.IsZero() {
+		return ""
+	}
+	return "  " + m.Time.Local().Format("Jan _2 15:04")
+}
+
+// group is a run of consecutive tool calls and their output, shown as one
+// line until opened.
+type group struct {
+	first   int // index of the first message, which names the group
+	members []int
+	failed  int
+}
+
+// groupRuns finds the runs of visible tool messages, keyed by every member.
+func groupRuns(msgs []session.Message, ordered []int, d display) map[int]*group {
+	groups := map[int]*group{}
+	var cur *group
+	for _, i := range ordered {
+		m := msgs[i]
+		if !d.visible(m) {
+			continue
+		}
+		if m.Kind != session.KindToolCall && m.Kind != session.KindToolResult {
+			cur = nil
+			continue
+		}
+		if cur == nil {
+			cur = &group{first: i}
+		}
+		cur.members = append(cur.members, i)
+		if m.IsError {
+			cur.failed++
+		}
+		groups[i] = cur
+	}
+	return groups
+}
+
+// matches reports whether any search term appears in the group.
+func (g *group) matches(msgs []session.Message, terms []string) bool {
+	for _, i := range g.members {
+		m := msgs[i]
+		text := strings.ToLower(m.Name + " " + m.Summary + " " + m.Text)
+		for _, t := range terms {
+			if strings.Contains(text, t) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// toolKind sorts tools from all three agents into the few things worth
+// saying in a summary: ran shell commands, read files, edited files.
+func toolKind(name string) string {
+	switch strings.ToLower(name) {
+	case "bash", "exec_command", "shell", "local_shell", "write_stdin", "run_shell_command":
+		return "shell"
+	case "read", "view", "read_file":
+		return "read"
+	case "edit", "write", "multiedit", "notebookedit", "apply_patch", "str_replace_editor":
+		return "edit"
+	case "grep", "glob", "find", "ls", "toolsearch":
+		return "search"
+	case "webfetch", "websearch", "web_search":
+		return "web"
+	case "task", "agent":
+		return "agent"
+	}
+	return "other:" + name
+}
+
+// summary reads like "ran 3 shell commands, read 2 files, 1 failed".
+func (g *group) summary(msgs []session.Message) string {
+	var order []string
+	counts := map[string]int{}
+	for _, i := range g.members {
+		if msgs[i].Kind != session.KindToolCall {
+			continue
+		}
+		k := toolKind(msgs[i].Name)
+		if counts[k] == 0 {
+			order = append(order, k)
+		}
+		counts[k]++
+	}
+	var parts []string
+	for _, k := range order {
+		n := counts[k]
+		switch {
+		case k == "shell":
+			parts = append(parts, "ran "+pluralN(n, "shell command"))
+		case k == "read":
+			parts = append(parts, "read "+pluralN(n, "file"))
+		case k == "edit":
+			parts = append(parts, "edited "+pluralN(n, "file"))
+		case k == "search":
+			parts = append(parts, "searched for "+pluralN(n, "pattern"))
+		case k == "web":
+			parts = append(parts, "made "+pluralN(n, "web request"))
+		case k == "agent":
+			parts = append(parts, "ran "+pluralN(n, "agent"))
+		default:
+			parts = append(parts, "used "+strings.TrimPrefix(k, "other:")+" "+pluralN(n, "time"))
+		}
+	}
+	if len(parts) == 0 {
+		parts = append(parts, "tool output")
+	}
+	out := strings.Join(parts, ", ")
+	if g.failed > 0 {
+		out += fmt.Sprintf(", %d failed", g.failed)
+	}
+	return out
+}
+
+func pluralN(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }

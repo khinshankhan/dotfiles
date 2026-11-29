@@ -30,6 +30,8 @@ var (
 	styleRule       = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
 	styleCode       = lipgloss.NewStyle().Foreground(lipgloss.Color("180"))
 	styleCodeInline = lipgloss.NewStyle().Foreground(lipgloss.Color("180"))
+	styleGroup      = lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
+	styleGroupErr   = lipgloss.NewStyle().Foreground(lipgloss.Color("174"))
 	styleFold       = lipgloss.NewStyle().Foreground(lipgloss.Color("241")).Italic(true)
 )
 

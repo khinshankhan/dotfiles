@@ -299,7 +299,7 @@ func (m model) footer() string {
 		if m.viewer.searching {
 			return "type to search  enter keep  esc cancel"
 		}
-		return "j/k scroll  [/] prompt  / search  t tools  T think  m context  o image  y copy  i id  r resume  q back"
+		return "j/k scroll  [/] prompt  / search  t tools  e expand  T think  m context  o image  y copy  i id  r resume  q back"
 	}
 	switch m.list.mode {
 	case inputFilter:

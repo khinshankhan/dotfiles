@@ -30,7 +30,7 @@ type viewerModel struct {
 }
 
 func newViewer(info session.Info, msgs []session.Message, width int) viewerModel {
-	v := viewerModel{info: info, msgs: msgs, width: width, disp: display{tools: toolsCompact}}
+	v := viewerModel{info: info, msgs: msgs, width: width, disp: display{tools: toolsGrouped, expanded: map[int]bool{}}}
 	v.rebuild(-1)
 	return v
 }
@@ -77,7 +77,8 @@ func (v *viewerModel) findMatches() {
 // first match at or after the top of the screen.
 func (v *viewerModel) setQuery(query string, jump bool, height int) {
 	v.terms = session.Terms(query)
-	v.findMatches()
+	v.disp.terms = v.terms
+	v.rebuild(v.messageAtTop())
 	if jump {
 		v.showMatch(height)
 	}
@@ -201,6 +202,8 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 			return "could not open image: " + err.Error(), nil, false
 		}
 		return fmt.Sprintf("opened %d image(s)", opened), nil, false
+	case "e":
+		return v.toggleGroup(height), nil, false
 	case "i":
 		id := v.info.ID()
 		return "copied session id " + id, copyToClipboard(id), false
@@ -255,6 +258,28 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 		return "context: " + onOff(v.disp.meta), nil, false
 	}
 	return "", nil, false
+}
+
+// toggleGroup opens or closes the folded run of tool calls at or just after
+// the top of the screen.
+func (v *viewerModel) toggleGroup(height int) string {
+	pick := -1
+	for n := v.top; n < len(v.lines) && n < v.top+height; n++ {
+		if k := v.lines[n].kind; k == lineGroup || k == lineGroupErr {
+			pick = v.lines[n].msg
+			break
+		}
+	}
+	if pick < 0 {
+		return "no tool calls on screen"
+	}
+	if v.disp.tools != toolsGrouped {
+		return "t until tools are grouped to fold them"
+	}
+	v.disp.expanded[pick] = !v.disp.expanded[pick]
+	v.rebuild(pick)
+	v.clamp(height)
+	return ""
 }
 
 // updateSearchInput edits the search as you type, jumping to the first
@@ -338,6 +363,10 @@ func (v viewerModel) baseStyle(l line) lipgloss.Style {
 		return styleMeta
 	case lineFold:
 		return styleFold
+	case lineGroup:
+		return styleGroup
+	case lineGroupErr:
+		return styleGroupErr
 	case lineRule:
 		return styleRule
 	case lineCode:

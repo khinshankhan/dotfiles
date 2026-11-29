@@ -209,3 +209,63 @@ func TestScrollbarAndTurn(t *testing.T) {
 		t.Errorf("turn = %d/%d", cur, total)
 	}
 }
+
+func groupedFixture() []session.Message {
+	return []session.Message{
+		{Kind: session.KindUser, Text: "go"},
+		{Kind: session.KindToolCall, Name: "Bash", Summary: "ls", CallID: "1"},
+		{Kind: session.KindToolResult, CallID: "1", Text: "needle in output"},
+		{Kind: session.KindToolCall, Name: "Read", Summary: "/a", CallID: "2"},
+		{Kind: session.KindToolResult, CallID: "2", Text: "x"},
+		{Kind: session.KindToolCall, Name: "Bash", Summary: "false", CallID: "3"},
+		{Kind: session.KindToolResult, CallID: "3", Text: "boom", IsError: true},
+		{Kind: session.KindAssistant, Text: "done"},
+	}
+}
+
+func lineTexts(ls []line) string {
+	var out []string
+	for _, l := range ls {
+		out = append(out, l.text)
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestGroupedFoldsRunsAndOpensOnDemand(t *testing.T) {
+	msgs := groupedFixture()
+	d := display{tools: toolsGrouped, expanded: map[int]bool{}}
+	folded := lineTexts(buildLines(msgs, session.Claude, d, 80))
+	if !strings.Contains(folded, "> ran 2 shell commands, read 1 file, 1 failed") {
+		t.Fatalf("no summary line:\n%s", folded)
+	}
+	if strings.Contains(folded, "$ Bash") {
+		t.Errorf("calls should be folded:\n%s", folded)
+	}
+	d.expanded[1] = true
+	open := lineTexts(buildLines(msgs, session.Claude, d, 80))
+	if !strings.Contains(open, "$ Bash  ls") || !strings.Contains(open, "| boom") {
+		t.Errorf("opened group should list its calls:\n%s", open)
+	}
+}
+
+func TestSearchOpensTheGroupItMatches(t *testing.T) {
+	d := display{tools: toolsGrouped, expanded: map[int]bool{}, terms: []string{"needle"}}
+	got := lineTexts(buildLines(groupedFixture(), session.Claude, d, 80))
+	if !strings.Contains(got, "$ Bash  ls") {
+		t.Errorf("a group holding a match should open:\n%s", got)
+	}
+}
+
+func TestEToggleOpensGroupOnScreen(t *testing.T) {
+	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
+	if msg := v.toggleGroup(20); msg != "" {
+		t.Fatalf("toggle: %q", msg)
+	}
+	if !strings.Contains(lineTexts(v.lines), "$ Bash  ls") {
+		t.Error("group did not open")
+	}
+	v.toggleGroup(20)
+	if strings.Contains(lineTexts(v.lines), "$ Bash  ls") {
+		t.Error("group did not close again")
+	}
+}
