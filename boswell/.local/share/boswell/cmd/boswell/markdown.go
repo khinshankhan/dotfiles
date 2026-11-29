@@ -93,20 +93,25 @@ func markdown(text string, width int) []mdLine {
 			prefix = m[1] + marker + " "
 			body = src[len(m[0]):]
 		}
-		for n, l := range wrap(body, max(10, width-len(prefix))) {
+		// Style first, then wrap the plain text, so a **bold** or `code`
+		// run that crosses a row break is still styled on both rows.
+		plain, spans := inline(sanitize(body))
+		for n, sg := range wrapWords(plain, max(10, width-len(prefix))) {
 			lead := prefix
 			if n > 0 {
 				lead = strings.Repeat(" ", len(prefix))
 			}
-			plain, spans := inline(l)
-			for k := range spans {
-				spans[k].start += len(lead)
-				spans[k].end += len(lead)
-			}
+			var rowSpans []span
 			if bold {
-				spans = []span{{0, len(lead) + len(plain), attrBold}}
+				rowSpans = []span{{0, len(lead) + len(sg.text), attrBold}}
 			}
-			out = append(out, mdLine{text: lead + plain, kind: lineText, spans: spans})
+			for _, sp := range spans {
+				from, to := max(sp.start, sg.off), min(sp.end, sg.off+len(sg.text))
+				if from < to && !bold {
+					rowSpans = append(rowSpans, span{from - sg.off + len(lead), to - sg.off + len(lead), sp.attr})
+				}
+			}
+			out = append(out, mdLine{text: lead + sg.text, kind: lineText, spans: rowSpans})
 		}
 	}
 	return out
