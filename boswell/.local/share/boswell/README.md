@@ -78,9 +78,28 @@ and foldable lines.
 ## From the shell
 
 ```
-boswell ls [-n N] [-a AGENT]            list sessions
-boswell search [-n N] [-a AGENT] words  sessions whose text has every word
-boswell cat <path>                      one session as plain text
+boswell ls [-n N] [-a AGENT] [--json]            list sessions
+boswell search [-n N] [-a AGENT] [--json] words  sessions whose text has every word
+boswell cat [--json] <id|path>                   one session as text or JSON
+```
+
+`cat` takes a session id, or the start of one (four characters or more, and
+no other session may share it), as well as a path to a log.
+
+With `--json` each command prints one JSON document, for scripts and bots:
+
+- `ls` and `search` print an array of sessions with `id`, `agent`, `path`,
+  `cwd`, `title`, `started`, `modified`, `size`, `state` (`closed`, `recent`,
+  `idle` or `busy`), `open` and the `resume` command. Search results add
+  `matches`, `first_message` and `snippet`.
+- `cat` prints `{"session": {...}, "messages": [...]}`. A message has `index`,
+  `kind` (`user`, `assistant`, `thinking`, `tool_call`, `tool_result`, `meta`),
+  `time`, `name`, `call_id`, `summary`, `text`, `is_error` and the size and
+  type of any `images`.
+
+```
+boswell ls --json | jq -r '.[] | select(.open) | "\(.id) \(.title)"'
+boswell cat --json 1581d2e0 | jq -r '.messages[] | select(.kind=="user") | .text'
 ```
 
 ## Development

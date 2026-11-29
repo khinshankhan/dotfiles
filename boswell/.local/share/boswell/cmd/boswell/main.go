@@ -2,20 +2,21 @@
 // sessions.
 //
 //	boswell                   open the interactive browser
-//	boswell ls [-n N] [-a AGENT]   list sessions, newest first
+//	boswell ls [-n N] [-a AGENT] [--json]   list sessions, newest first
 //	boswell search <words>    list sessions whose text contains every word
-//	boswell cat <id|path>     print one session as plain text
+//	boswell cat <id|path>     print one session as plain text or JSON
 package main
 
 import (
 	"flag"
 	"fmt"
-	"github.com/charmbracelet/x/ansi"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/khinshankhan/boswell/session"
 )
 
@@ -23,14 +24,15 @@ const usage = `boswell browses and searches old Claude Code, Codex and pi sessio
 
 usage:
   boswell                          open the interactive browser
-  boswell ls [-n N] [-a AGENT]     list sessions, newest first
-  boswell search [-n N] [-a AGENT] <words>
+  boswell ls [-n N] [-a AGENT] [--json]
+                                   list sessions, newest first
+  boswell search [-n N] [-a AGENT] [--json] <words>
                                    list sessions containing every word
-  boswell cat <id|path>            print one session as plain text; id may be
-                                   a unique prefix
+  boswell cat [--json] <id|path>   print one session as plain text, or as
+                                   JSON messages; id may be a unique prefix
   boswell help                     show this help
 
-AGENT is claude, codex or pi.
+AGENT is claude, codex or pi. --json prints one JSON document to stdout.
 `
 
 func main() {
@@ -54,10 +56,7 @@ func run(args []string) error {
 	case "search":
 		return runList(home, args[1:], true)
 	case "cat":
-		if len(args) != 2 {
-			return fmt.Errorf("usage: boswell cat <id|path>")
-		}
-		return runCat(home, args[1])
+		return runCat(home, args[1:])
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 		return nil
@@ -89,6 +88,7 @@ func runList(home string, args []string, search bool) error {
 		name = "search"
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "print JSON instead of text")
 	limit := fs.Int("n", 0, "show at most this many sessions (0 for all)")
 	agent := fs.String("a", "", "only this agent: claude, codex or pi")
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
@@ -124,11 +124,13 @@ func runList(home string, args []string, search bool) error {
 	type entry struct {
 		info    session.Info
 		snippet string
+		hit     *session.Hit
 	}
 	var entries []entry
 	if search {
 		for _, h := range session.Search(infos, query) {
-			entries = append(entries, entry{h.Info, h.Snippet})
+			h := h
+			entries = append(entries, entry{h.Info, h.Snippet, &h})
 		}
 	} else {
 		for _, in := range infos {
@@ -137,6 +139,18 @@ func runList(home string, args []string, search bool) error {
 	}
 	if *limit > 0 && len(entries) > *limit {
 		entries = entries[:*limit]
+	}
+	if *asJSON {
+		live, now := session.LiveSessions(home), time.Now()
+		out := make([]sessionJSON, 0, len(entries))
+		for _, e := range entries {
+			sj := toSessionJSON(e.info, live, now)
+			if e.hit != nil {
+				sj.Matches, sj.FirstMessage, sj.Snippet = &e.hit.Conversation, &e.hit.Message, e.hit.Snippet
+			}
+			out = append(out, sj)
+		}
+		return writeJSON(os.Stdout, out)
 	}
 	for _, e := range entries {
 		in := e.info
@@ -151,10 +165,22 @@ func runList(home string, args []string, search bool) error {
 	return nil
 }
 
-func runCat(home, ref string) error {
-	// A path to a log needs no search of the session directories; an id does.
+func runCat(home string, args []string) error {
+	fs := flag.NewFlagSet("cat", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "print JSON instead of text")
+	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("usage: boswell cat [--json] <id|path>")
+	}
+	ref := fs.Arg(0)
+
+	// A path to a log needs no search of the session directories; an id
+	// does, and JSON wants the title and directory the index provides.
 	var infos []session.Info
-	if _, err := os.Stat(ref); err != nil {
+	if _, err := os.Stat(ref); err != nil || *asJSON {
 		var err error
 		if infos, err = session.Discover(session.DefaultRoots(home)); err != nil {
 			return err
@@ -167,6 +193,12 @@ func runCat(home, ref string) error {
 	msgs, err := session.Load(info)
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		return writeJSON(os.Stdout, struct {
+			Session  sessionJSON   `json:"session"`
+			Messages []messageJSON `json:"messages"`
+		}{toSessionJSON(info, session.LiveSessions(home), time.Now()), toMessagesJSON(msgs)})
 	}
 	fmt.Print(plainText(msgs, info.Source, display{tools: toolsCompact}, 100))
 	return nil

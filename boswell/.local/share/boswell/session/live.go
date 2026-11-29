@@ -45,6 +45,18 @@ const (
 // recentWindow is how long after its last write a session counts as Recent.
 const recentWindow = 2 * time.Minute
 
+func (a Activity) String() string {
+	switch a {
+	case Recent:
+		return "recent"
+	case Idle:
+		return "idle"
+	case Busy:
+		return "busy"
+	}
+	return "closed"
+}
+
 // Open is whether the session appears to be running.
 func (a Activity) Open() bool { return a != Closed }
 

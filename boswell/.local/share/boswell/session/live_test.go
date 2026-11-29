@@ -49,3 +49,11 @@ func TestLiveSessions(t *testing.T) {
 		t.Errorf("just written pi = %v, want Recent", got)
 	}
 }
+
+func TestActivityNames(t *testing.T) {
+	for a, want := range map[Activity]string{Closed: "closed", Recent: "recent", Idle: "idle", Busy: "busy"} {
+		if a.String() != want {
+			t.Errorf("%d = %q, want %q", a, a.String(), want)
+		}
+	}
+}
