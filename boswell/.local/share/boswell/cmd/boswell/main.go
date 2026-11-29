@@ -4,7 +4,7 @@
 //	boswell                   open the interactive browser
 //	boswell ls [-n N] [-a AGENT]   list sessions, newest first
 //	boswell search <words>    list sessions whose text contains every word
-//	boswell cat <path>        print one session as plain text
+//	boswell cat <id|path>     print one session as plain text
 package main
 
 import (
@@ -26,7 +26,8 @@ usage:
   boswell ls [-n N] [-a AGENT]     list sessions, newest first
   boswell search [-n N] [-a AGENT] <words>
                                    list sessions containing every word
-  boswell cat <path>               print one session as plain text
+  boswell cat <id|path>            print one session as plain text; id may be
+                                   a unique prefix
   boswell help                     show this help
 
 AGENT is claude, codex or pi.
@@ -54,7 +55,7 @@ func run(args []string) error {
 		return runList(home, args[1:], true)
 	case "cat":
 		if len(args) != 2 {
-			return fmt.Errorf("usage: boswell cat <path>")
+			return fmt.Errorf("usage: boswell cat <id|path>")
 		}
 		return runCat(home, args[1])
 	case "help", "-h", "--help":
@@ -150,12 +151,19 @@ func runList(home string, args []string, search bool) error {
 	return nil
 }
 
-func runCat(home, path string) error {
-	path, err := filepath.Abs(path)
+func runCat(home, ref string) error {
+	// A path to a log needs no search of the session directories; an id does.
+	var infos []session.Info
+	if _, err := os.Stat(ref); err != nil {
+		var err error
+		if infos, err = session.Discover(session.DefaultRoots(home)); err != nil {
+			return err
+		}
+	}
+	info, err := resolveSession(infos, ref, home)
 	if err != nil {
 		return err
 	}
-	info := session.Info{Path: path, Source: sourceOf(path, home)}
 	msgs, err := session.Load(info)
 	if err != nil {
 		return err
