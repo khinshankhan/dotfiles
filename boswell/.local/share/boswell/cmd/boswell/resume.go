@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"strings"
 
 	"github.com/khinshankhan/boswell/session"
@@ -10,18 +9,12 @@ import (
 // resumeCommand is the shell command that reopens a session in its own
 // agent, from the directory it was started in.
 func resumeCommand(info session.Info) string {
-	base := strings.TrimSuffix(filepath.Base(info.Path), ".jsonl")
 	var cmd string
 	switch info.Source {
 	case session.Claude:
-		cmd = "claude --resume " + shellQuote(base)
+		cmd = "claude --resume " + shellQuote(info.ID())
 	case session.Codex:
-		// rollout-<timestamp>-<uuid>: the id is the trailing UUID.
-		id := base
-		if len(id) > 36 {
-			id = id[len(id)-36:]
-		}
-		cmd = "codex resume " + shellQuote(id)
+		cmd = "codex resume " + shellQuote(info.ID())
 	case session.Pi:
 		cmd = "pi --session " + shellQuote(info.Path)
 	default:
