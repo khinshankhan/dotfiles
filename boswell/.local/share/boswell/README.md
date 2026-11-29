@@ -45,18 +45,22 @@ In an open transcript:
 | `j` `k` `space` `b` | scroll                                        |
 | `[` `]`       | previous and next prompt of yours                   |
 | `/`           | search the transcript; `n` and `N` step through     |
-| `t`           | tool output: compact, short, full, hidden           |
+| `e`           | open or fold the run of tool calls on screen        |
+| `t`           | tool display: grouped, compact, short, full, hidden |
 | `T`           | show or hide thinking                               |
 | `m`           | show or hide injected context (AGENTS.md and such)  |
 | `o`           | open the images on screen in the system viewer      |
 | `y` `Y`       | copy the message at the top, or the whole transcript|
 | `i`           | copy the session id                                 |
 | `r`           | print and copy the resume command                   |
+| `M`           | turn mouse capture off or on (wheel scrolls; off lets you select text) |
 | `q` `esc`     | back to the list                                    |
 
 The header shows the full session id, which prompt you are in (`turn 4/12`)
-and how far down the transcript you are. Tool calls are one line each by
-default, with how much output they produced; failed calls show their error.
+and how far down the transcript you are. Each run of tool calls is folded into
+one line like `> ran 3 shell commands, read 2 files` so the conversation is
+easy to scan; `e` opens it, and a transcript search opens any run it matches
+inside. Failed runs are marked `N failed`.
 Pastes longer than ten lines are folded until `t` reaches full.
 
 `r` ends boswell and prints something like
