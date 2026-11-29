@@ -19,6 +19,9 @@ var (
 	styleStatus   = lipgloss.NewStyle().Foreground(lipgloss.Color("179"))
 	styleError    = lipgloss.NewStyle().Foreground(lipgloss.Color("203"))
 
+	styleLive = lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
+	styleBusy = lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true)
+
 	styleUser       = lipgloss.NewStyle().Foreground(lipgloss.Color("114")).Bold(true)
 	styleThinking   = lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Italic(true)
 	styleTool       = lipgloss.NewStyle().Foreground(lipgloss.Color("110"))

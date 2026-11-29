@@ -80,3 +80,24 @@ func TestTabCountsIgnoreTheActiveTab(t *testing.T) {
 		t.Errorf("counts under filter = %v", l.counts)
 	}
 }
+
+func TestOpenOnlyKeepsRunningSessions(t *testing.T) {
+	l := newList("/home/u")
+	old := time.Now().Add(-time.Hour)
+	l.live = session.Live{"abc": session.Busy}
+	l.setSessions([]session.Info{
+		{Source: session.Claude, Path: "/p/abc.jsonl", Title: "running", Modified: old},
+		{Source: session.Claude, Path: "/p/def.jsonl", Title: "closed", Modified: old},
+	})
+	l.openOnly = true
+	l.refilter()
+	if len(l.rows) != 1 || l.rows[0].info.Title != "running" {
+		t.Fatalf("rows = %+v", l.rows)
+	}
+	l.filter = "def"
+	l.openOnly = false
+	l.refilter()
+	if len(l.rows) != 1 || l.rows[0].info.Title != "closed" {
+		t.Fatalf("filtering by session id: rows = %+v", l.rows)
+	}
+}

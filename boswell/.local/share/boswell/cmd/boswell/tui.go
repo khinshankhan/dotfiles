@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -32,6 +33,21 @@ type loadedMsg struct {
 	query string
 }
 
+// liveMsg carries a fresh reading of which sessions are running.
+type liveMsg struct{ live session.Live }
+
+type tickMsg struct{}
+
+const liveInterval = 5 * time.Second
+
+func readLive(home string) tea.Cmd {
+	return func() tea.Msg { return liveMsg{live: session.LiveSessions(home)} }
+}
+
+func tick() tea.Cmd {
+	return tea.Tick(liveInterval, func(time.Time) tea.Msg { return tickMsg{} })
+}
+
 type searchedMsg struct {
 	query string
 	hits  []session.Hit
@@ -53,6 +69,7 @@ func searchSessions(infos []session.Info, query string) tea.Cmd {
 type sessionsMsg struct {
 	infos []session.Info
 	err   error
+	live  session.Live
 }
 
 func newModel(home string) model {
@@ -61,10 +78,10 @@ func newModel(home string) model {
 
 func (m model) Init() tea.Cmd {
 	home := m.home
-	return func() tea.Msg {
+	return tea.Batch(func() tea.Msg {
 		infos, err := session.Discover(session.DefaultRoots(home))
-		return sessionsMsg{infos: infos, err: err}
-	}
+		return sessionsMsg{infos: infos, err: err, live: session.LiveSessions(home)}
+	}, tick())
 }
 
 // bodyHeight is how many screen rows the list or transcript gets: the full
@@ -85,7 +102,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case sessionsMsg:
 		m.err = msg.err
+		m.list.live = msg.live
 		m.list.setSessions(msg.infos)
+	case tickMsg:
+		return m, tea.Batch(readLive(m.home), tick())
+	case liveMsg:
+		m.list.setLive(msg.live)
 	case searchedMsg:
 		// A newer search may have replaced this one while it ran.
 		if m.list.pending && msg.query == strings.TrimSpace(m.list.input) {
@@ -223,5 +245,5 @@ func (m model) footer() string {
 	case inputSearch:
 		return "words must all appear  enter search  esc cancel"
 	}
-	return "j/k move  enter open  / filter  s search contents  tab/1-4 agent  r resume  q quit"
+	return "j/k move  enter open  / filter  s search contents  o open only  tab/1-4 agent  r resume  q quit"
 }

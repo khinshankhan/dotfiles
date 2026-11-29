@@ -37,6 +37,10 @@ type listModel struct {
 	mode    inputMode
 	loading bool
 
+	// live is which sessions are running; openOnly hides the rest.
+	live     session.Live
+	openOnly bool
+
 	// Content search. query is what was last submitted; hits is nil until
 	// results arrive, and pending is set while they are being computed.
 	query   string
@@ -70,7 +74,7 @@ func (l *listModel) refilter() {
 	l.rows = l.rows[:0]
 	l.counts = map[session.Source]int{}
 	for _, in := range l.all {
-		hay := strings.ToLower(string(in.Source) + " " + l.shortCWD(in.CWD) + " " + in.Title)
+		hay := strings.ToLower(string(in.Source) + " " + l.shortCWD(in.CWD) + " " + in.Title + " " + in.ID())
 		ok := true
 		for _, t := range terms {
 			if !strings.Contains(hay, t) {
@@ -86,7 +90,7 @@ func (l *listModel) refilter() {
 			}
 			hit = &h
 		}
-		if !ok {
+		if !ok || (l.openOnly && !l.activity(in).Open()) {
 			continue
 		}
 		l.counts[""]++
@@ -104,6 +108,19 @@ func (l *listModel) refilter() {
 		}
 	}
 	l.offset = 0
+}
+
+func (l listModel) activity(in session.Info) session.Activity {
+	return l.live.Activity(in, time.Now())
+}
+
+// setLive swaps in fresh running-session info. The rows only need
+// rebuilding when open-only is on and the set of open sessions changed.
+func (l *listModel) setLive(live session.Live) {
+	l.live = live
+	if l.openOnly {
+		l.refilter()
+	}
 }
 
 func (l listModel) shortCWD(cwd string) string {
@@ -292,6 +309,9 @@ func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) 
 		l.move(len(l.rows), bodyHeight)
 	case "/":
 		l.mode = inputFilter
+	case "o":
+		l.openOnly = !l.openOnly
+		l.refilter()
 	case "s":
 		l.mode = inputSearch
 		l.input = l.query
@@ -342,11 +362,14 @@ func (l listModel) viewRows(width, bodyHeight int) []string {
 		}
 		out = append(out, marker+title)
 
-		pathW := max(10, width-4-srcW-ageW-4)
+		const idW, stateW = 8, 6
+		pathW := max(10, width-4-srcW-stateW-ageW-idW-8)
 		out = append(out, "  "+
 			sourceStyle(in.Source).Render(fit(string(in.Source), srcW))+"  "+
+			activityLabel(l.activity(in), stateW)+"  "+
 			styleDim.Render(fit(formatAge(in.Modified), ageW))+"  "+
-			styleDim.Render(fitTail(l.shortCWD(in.CWD), pathW)))
+			styleDim.Render(fit(fitTail(l.shortCWD(in.CWD), pathW), pathW))+"  "+
+			styleDim.Render(in.ID()[:min(idW, len(in.ID()))]))
 
 		if h := l.rows[i].hit; h != nil {
 			count := ""
@@ -365,6 +388,20 @@ func (l listModel) viewRows(width, bodyHeight int) []string {
 		out = out[:bodyHeight]
 	}
 	return out
+}
+
+// activityLabel is the marker for an open session, padded to w columns so
+// the columns after it line up whether or not the session is open.
+func activityLabel(a session.Activity, w int) string {
+	switch a {
+	case session.Busy:
+		return styleBusy.Render(fit("● busy", w))
+	case session.Idle:
+		return styleLive.Render(fit("● open", w))
+	case session.Recent:
+		return styleLive.Render(fit("● live", w))
+	}
+	return fit("", w)
 }
 
 // formatAge is how long ago t was, coarse enough to scan down a column.
@@ -387,6 +424,9 @@ func formatAge(t time.Time) string {
 
 func (l listModel) status() string {
 	parts := []string{fmt.Sprintf("%d sessions", len(l.rows))}
+	if l.openOnly {
+		parts = append(parts, "open only")
+	}
 	if l.hits != nil {
 		parts = append(parts, fmt.Sprintf("matching %q", l.query))
 	}
