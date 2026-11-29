@@ -50,7 +50,7 @@ In an open transcript:
 | `t`           | tool display: grouped, compact, short, full, hidden |
 | `T`           | show or hide thinking                               |
 | `m`           | show or hide injected context (AGENTS.md and such)  |
-| `o`           | open the images on screen in the system viewer      |
+| `o`           | open every image on screen in the system viewer     |
 | `y` `Y`       | copy the message at the top, or the whole transcript|
 | `i`           | copy the session id                                 |
 | `r`           | print and copy the resume command                   |
@@ -61,7 +61,8 @@ The header shows the full session id, which prompt you are in (`turn 4/12`)
 and how far down the transcript you are. Each run of tool calls is folded into
 one line like `> ran 3 shell commands, read 2 files` so the conversation is
 easy to scan; opening a run lists its calls, and opening a call shows its full input and
-output. A transcript search opens whatever it matches inside. Failed runs are marked `N failed`.
+output. Foldable lines light up under the mouse, and each attached image is its
+own line you can click (or select and `e`) to open just that one. A transcript search opens whatever it matches inside. Failed runs are marked `N failed`.
 Pastes longer than ten lines are folded until `t` reaches full.
 
 `r` ends boswell and prints something like
