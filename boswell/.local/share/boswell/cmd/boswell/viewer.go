@@ -27,10 +27,24 @@ type viewerModel struct {
 	searching bool
 	input     string
 	savedTop  int
+
+	// focus is the folded run or call selected for opening, identified by
+	// what it is so it survives the transcript being laid out again.
+	focus focusRef
 }
 
+// focusRef names a foldable line: its kind and message index. msg is -1
+// when nothing is selected.
+type focusRef struct {
+	kind foldKind
+	msg  int
+}
+
+var noFocus = focusRef{msg: -1}
+
 func newViewer(info session.Info, msgs []session.Message, width int) viewerModel {
-	v := viewerModel{info: info, msgs: msgs, width: width, disp: display{tools: toolsGrouped, expanded: map[int]bool{}}}
+	v := viewerModel{info: info, msgs: msgs, width: width, focus: noFocus,
+		disp: display{tools: toolsGrouped, expanded: map[int]bool{}, calls: map[int]bool{}}}
 	v.rebuild(-1)
 	return v
 }
@@ -203,7 +217,11 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 		}
 		return fmt.Sprintf("opened %d image(s)", opened), nil, false
 	case "e":
-		return v.toggleGroup(height), nil, false
+		return v.toggleFold(height), nil, false
+	case "tab":
+		return v.selectFold(1, height), nil, false
+	case "shift+tab":
+		return v.selectFold(-1, height), nil, false
 	case "i":
 		id := v.info.ID()
 		return "copied session id " + id, copyToClipboard(id), false
@@ -217,7 +235,12 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 	case "Y":
 		text := plainText(v.msgs, v.info.Source, v.disp, 100)
 		return fmt.Sprintf("copied transcript (%d chars)", len(text)), copyToClipboard(text), false
-	case "down", "j", "enter":
+	case "enter":
+		if v.focus.msg >= 0 {
+			return v.toggleFold(height), nil, false
+		}
+		v.scroll(1, height)
+	case "down", "j":
 		v.scroll(1, height)
 	case "up", "k":
 		v.scroll(-1, height)
@@ -260,26 +283,89 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 	return "", nil, false
 }
 
-// toggleGroup opens or closes the folded run of tool calls at or just after
-// the top of the screen.
-func (v *viewerModel) toggleGroup(height int) string {
-	pick := -1
-	for n := v.top; n < len(v.lines) && n < v.top+height; n++ {
-		if k := v.lines[n].kind; k == lineGroup || k == lineGroupErr {
-			pick = v.lines[n].msg
-			break
+// focusLine is the line holding the selection, or -1.
+func (v viewerModel) focusLine() int {
+	if v.focus.msg < 0 {
+		return -1
+	}
+	for n, l := range v.lines {
+		if l.fold == v.focus.kind && l.msg == v.focus.msg {
+			return n
 		}
 	}
-	if pick < 0 {
-		return "no tool calls on screen"
+	return -1
+}
+
+// selectFold moves the selection to the next (dir 1) or previous (dir -1)
+// foldable line, scrolling it into view. From nothing it starts at the top
+// of the screen.
+func (v *viewerModel) selectFold(dir, height int) string {
+	from := v.focusLine()
+	if from < v.top || from >= v.top+height {
+		from = v.top - 1
+		if dir < 0 {
+			from = v.top + height
+		}
 	}
-	if v.disp.tools != toolsGrouped {
-		return "t until tools are grouped to fold them"
+	for n := from + dir; n >= 0 && n < len(v.lines); n += dir {
+		if l := v.lines[n]; l.fold != foldNone {
+			v.focus = focusRef{l.fold, l.msg}
+			if n < v.top || n >= v.top+height {
+				v.top = n - height/3
+				v.clamp(height)
+			}
+			return ""
+		}
 	}
-	v.disp.expanded[pick] = !v.disp.expanded[pick]
-	v.rebuild(pick)
+	return "no more tool calls"
+}
+
+// toggleFold opens or closes the selected run or call. With nothing
+// selected it takes the first foldable line on screen.
+func (v *viewerModel) toggleFold(height int) string {
+	if n := v.focusLine(); n < 0 || n < v.top || n >= v.top+height {
+		v.focus = noFocus
+		if msg := v.selectFold(1, height); msg != "" {
+			return "no tool calls on screen"
+		}
+	}
+	n := v.focusLine()
+	if n < 0 {
+		return ""
+	}
+	return v.openLine(n, height)
+}
+
+// openLine toggles the fold at line n and keeps that line where it was on
+// screen, so the page does not jump under the reader.
+func (v *viewerModel) openLine(n, height int) string {
+	l := v.lines[n]
+	row := n - v.top
+	switch l.fold {
+	case foldGroup:
+		v.disp.expanded[l.msg] = !v.disp.expanded[l.msg]
+	case foldCall:
+		v.disp.calls[l.msg] = !v.disp.calls[l.msg]
+	default:
+		return ""
+	}
+	v.focus = focusRef{l.fold, l.msg}
+	v.rebuild(-1)
+	if nn := v.focusLine(); nn >= 0 {
+		v.top = nn - row
+	}
 	v.clamp(height)
 	return ""
+}
+
+// click selects and toggles the foldable line under a mouse click on body
+// row row.
+func (v *viewerModel) click(row, height int) {
+	n := v.top + row
+	if row < 0 || row >= height || n >= len(v.lines) || v.lines[n].fold == foldNone {
+		return
+	}
+	v.openLine(n, height)
 }
 
 // updateSearchInput edits the search as you type, jumping to the first
@@ -331,6 +417,9 @@ func (v viewerModel) styleLine(n int) string {
 	l := v.lines[n]
 	if l.kind == lineBlank {
 		return ""
+	}
+	if l.fold != foldNone && v.focus.kind == l.fold && v.focus.msg == l.msg {
+		return styleFocus.Render(l.text)
 	}
 	hi := styleMatch
 	if len(v.matches) > 0 && v.matches[v.current] == n {

@@ -142,6 +142,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.MouseWheelDown:
 			m.wheel(1, notch)
 		}
+	case tea.MouseClickMsg:
+		// The transcript starts below the two header rows.
+		if m.viewer != nil && msg.Button == tea.MouseLeft {
+			m.viewer.click(msg.Y-2, m.bodyHeight())
+		}
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
@@ -299,7 +304,7 @@ func (m model) footer() string {
 		if m.viewer.searching {
 			return "type to search  enter keep  esc cancel"
 		}
-		return "j/k scroll  [/] prompt  / search  t tools  e expand  T think  m context  o image  y copy  i id  r resume  q back"
+		return "j/k scroll  [/] prompt  tab select  e fold/unfold  / search  t tools  T think  m context  y copy  i id  r resume  q back"
 	}
 	switch m.list.mode {
 	case inputFilter:

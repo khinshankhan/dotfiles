@@ -41,7 +41,9 @@ type display struct {
 	// message. terms are the search words: a group that contains one opens
 	// itself so the match can be seen.
 	expanded map[int]bool
-	terms    []string
+	// calls holds single calls opened by hand, by message index.
+	calls map[int]bool
+	terms []string
 }
 
 type lineKind int
@@ -75,7 +77,18 @@ type line struct {
 	kind  lineKind
 	msg   int // index into the message slice; -1 for spacing
 	spans []span
+	// fold says what opening this line does: nothing, open the folded run
+	// of calls it heads, or open the one call it shows.
+	fold foldKind
 }
+
+type foldKind int
+
+const (
+	foldNone foldKind = iota
+	foldGroup
+	foldCall
+)
 
 // visible reports whether a message shows under the current toggles.
 func (d display) visible(m session.Message) bool {
@@ -163,6 +176,40 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			}
 		}
 	}
+	callOf := map[string]int{}
+	for i, m := range msgs {
+		if m.Kind == session.KindToolCall && m.CallID != "" {
+			callOf[m.CallID] = i
+		}
+	}
+	// callOpen is whether a call shows its full input and output: opened by
+	// hand, or because it holds a search match.
+	callOpen := func(i int) bool {
+		if d.tools == toolsHidden || d.tools == toolsFull {
+			return false
+		}
+		if d.calls[i] {
+			return true
+		}
+		if len(d.terms) == 0 {
+			return false
+		}
+		m := msgs[i]
+		text := m.Name + " " + m.Summary + " " + m.Text
+		if ri, ok := result[m.CallID]; ok {
+			text += " " + msgs[ri].Text
+		}
+		text = strings.ToLower(text)
+		for _, t := range d.terms {
+			if strings.Contains(text, t) {
+				return true
+			}
+		}
+		return false
+	}
+	foldable := func(k foldKind) {
+		out[len(out)-1].fold = k
+	}
 	// speaker is who the last thing shown belongs to. The agent's text,
 	// thinking and tool calls all count as the agent, so its name appears
 	// once per turn rather than after every tool call.
@@ -205,6 +252,7 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 					kind = lineGroupErr
 				}
 				add(ansi.Truncate("  "+marker+g.summary(msgs), width, "..."), kind, i)
+				foldable(foldGroup)
 			}
 			if !open {
 				prevKind = m.Kind
@@ -291,12 +339,19 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			speaker = agent
 			// Space a call off from what came before. Compact calls sit
 			// together as a list.
-			if (prevKind != session.KindToolCall || mode == toolsFull) && groups[i] == nil {
+			cm, canFold := mode, d.tools != toolsFull && d.tools != toolsHidden
+			if callOpen(i) {
+				cm = toolsFull
+			}
+			if (prevKind != session.KindToolCall || cm == toolsFull) && groups[i] == nil {
 				add("", lineBlank, -1)
 			}
-			switch mode {
+			switch cm {
 			case toolsFull:
 				add("  $ "+m.Name, lineToolCall, i)
+				if canFold {
+					foldable(foldCall)
+				}
 				for _, l := range wrap(m.Text, width-6) {
 					add("      "+l, lineToolCall, i)
 				}
@@ -311,8 +366,10 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 					}
 				}
 				add(compactCall(sanitize(text), note, width), kind, i)
+				foldable(foldCall)
 			default:
 				add(ansi.Truncate(sanitize("  $ "+m.Name+"  "+m.Summary), width, "..."), lineToolCall, i)
+				foldable(foldCall)
 			}
 		case session.KindToolResult:
 			kind := lineToolOut
@@ -324,13 +381,17 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 				ls = []string{"(no output)"}
 			}
 			shown := ls
+			rm := mode
+			if ci, ok := callOf[m.CallID]; ok && callOpen(ci) {
+				rm = toolsFull
+			}
 			switch {
-			case mode == toolsCompact && !m.IsError:
+			case rm == toolsCompact && !m.IsError:
 				// The call line already says how much output there was.
 				continue
-			case mode == toolsCompact && len(ls) > errorOutputLines:
+			case rm == toolsCompact && len(ls) > errorOutputLines:
 				shown = ls[:errorOutputLines]
-			case mode == toolsShort && len(ls) > shortOutputLines:
+			case rm == toolsShort && len(ls) > shortOutputLines:
 				shown = ls[:shortOutputLines]
 			}
 			for _, l := range shown {

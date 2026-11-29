@@ -251,21 +251,58 @@ func TestGroupedFoldsRunsAndOpensOnDemand(t *testing.T) {
 func TestSearchOpensTheGroupItMatches(t *testing.T) {
 	d := display{tools: toolsGrouped, expanded: map[int]bool{}, terms: []string{"needle"}}
 	got := lineTexts(buildLines(groupedFixture(), session.Claude, d, 80))
-	if !strings.Contains(got, "$ Bash  ls") {
-		t.Errorf("a group holding a match should open:\n%s", got)
+	if !strings.Contains(got, "| needle in output") {
+		t.Errorf("a match inside a call should open its group and the call:\n%s", got)
+	}
+	if strings.Contains(got, "| x") {
+		t.Errorf("calls without a match should stay folded:\n%s", got)
 	}
 }
 
 func TestEToggleOpensGroupOnScreen(t *testing.T) {
 	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
-	if msg := v.toggleGroup(20); msg != "" {
+	if msg := v.toggleFold(20); msg != "" {
 		t.Fatalf("toggle: %q", msg)
 	}
 	if !strings.Contains(lineTexts(v.lines), "$ Bash  ls") {
 		t.Error("group did not open")
 	}
-	v.toggleGroup(20)
+	v.toggleFold(20)
 	if strings.Contains(lineTexts(v.lines), "$ Bash  ls") {
 		t.Error("group did not close again")
 	}
+}
+
+func TestOpenOneCallOfARun(t *testing.T) {
+	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
+	v.toggleFold(30) // opens the run
+	if got := lineTexts(v.lines); strings.Contains(got, "needle in output") {
+		t.Fatalf("output should stay folded until its call is opened:\n%s", got)
+	}
+	if msg := v.selectFold(1, 30); msg != "" {
+		t.Fatalf("select next: %q", msg)
+	}
+	v.toggleFold(30) // opens the first call
+	got := lineTexts(v.lines)
+	if !strings.Contains(got, "| needle in output") {
+		t.Errorf("the selected call should show its output:\n%s", got)
+	}
+	if strings.Contains(got, "| x") {
+		t.Errorf("the other calls should stay folded:\n%s", got)
+	}
+}
+
+func TestClickTogglesFoldableLine(t *testing.T) {
+	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
+	row := -1
+	for n, l := range v.lines {
+		if l.fold == foldGroup {
+			row = n - v.top
+		}
+	}
+	v.click(row, 30)
+	if !strings.Contains(lineTexts(v.lines), "$ Bash  ls") {
+		t.Error("click did not open the run")
+	}
+	v.click(0, 30) // a header line: nothing happens
 }
