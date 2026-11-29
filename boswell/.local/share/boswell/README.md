@@ -45,7 +45,8 @@ In an open transcript:
 | `j` `k` `space` `b` | scroll                                        |
 | `[` `]`       | previous and next prompt of yours                   |
 | `/`           | search the transcript; `n` and `N` step through     |
-| `e`           | open or fold the run of tool calls on screen        |
+| `tab` `shift-tab` | select the next or previous folded run or call  |
+| `e` `enter`   | open or fold the selected run or call (or click it) |
 | `t`           | tool display: grouped, compact, short, full, hidden |
 | `T`           | show or hide thinking                               |
 | `m`           | show or hide injected context (AGENTS.md and such)  |
@@ -59,8 +60,8 @@ In an open transcript:
 The header shows the full session id, which prompt you are in (`turn 4/12`)
 and how far down the transcript you are. Each run of tool calls is folded into
 one line like `> ran 3 shell commands, read 2 files` so the conversation is
-easy to scan; `e` opens it, and a transcript search opens any run it matches
-inside. Failed runs are marked `N failed`.
+easy to scan; opening a run lists its calls, and opening a call shows its full input and
+output. A transcript search opens whatever it matches inside. Failed runs are marked `N failed`.
 Pastes longer than ten lines are folded until `t` reaches full.
 
 `r` ends boswell and prints something like
