@@ -233,6 +233,22 @@ func (l listModel) tabBar() string {
 	return strings.Join(parts, " ")
 }
 
+// paste adds pasted text to whichever input is open.
+func (l *listModel) paste(text string) {
+	switch l.mode {
+	case inputSearch:
+		l.input += text
+	case inputFilter:
+		l.filter += text
+		l.refilter()
+	}
+}
+
+// oneLine turns pasted text into a single line: inputs have no newlines.
+func oneLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
 // update handles a key while the list has focus. bodyHeight is the number
 // of rows on screen. It returns a query when the person submitted a
 // content search.

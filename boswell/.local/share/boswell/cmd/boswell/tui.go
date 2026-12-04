@@ -160,6 +160,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.viewer.hover(msg.Y-2, msg.X, m.bodyHeight())
 		}
 		return m, m.pointerCmd()
+	case tea.PasteMsg:
+		if m.typing() {
+			text := oneLine(msg.Content)
+			if m.viewer != nil {
+				m.viewer.paste(text, m.bodyHeight())
+			} else {
+				m.list.paste(text)
+			}
+		}
 	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit

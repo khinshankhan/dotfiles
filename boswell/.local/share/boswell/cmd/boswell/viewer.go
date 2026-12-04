@@ -453,6 +453,16 @@ func (v *viewerModel) updateSearchInput(msg tea.KeyPressMsg, height int) {
 	}
 }
 
+// paste adds pasted text to the search, as if it were typed.
+func (v *viewerModel) paste(text string, height int) {
+	if !v.searching || text == "" {
+		return
+	}
+	v.input += text
+	v.top = v.savedTop
+	v.setQuery(v.input, true, height)
+}
+
 func onOff(b bool) string {
 	if b {
 		return "shown"
