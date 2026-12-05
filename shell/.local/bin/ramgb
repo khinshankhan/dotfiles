@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Print total installed RAM in whole GB (eg "32 GB"). Works on macOS and Linux.
+# macOS: hw.memsize is bytes. Linux: MemTotal in /proc/meminfo is kB.
+set -euo pipefail
+
+if [ "$(uname -s)" = "Darwin" ]; then
+    bytes=$(sysctl -n hw.memsize)
+else
+    bytes=$(awk '$1=="MemTotal:" {print $2 * 1024}' /proc/meminfo)
+fi
+
+echo "$(( bytes / 1073741824 )) GB"
