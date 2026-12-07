@@ -34,7 +34,10 @@ alias gl='git lanes'
 alias y='yui'
 
 # might be antiquated
-alias c='claude'
+c() {
+    echo "c: be more conscious of tokenomics" >&2
+    return 1
+}
 alias cc='claude --dangerously-skip-permissions'
 # thinking: specs and reviews
 alias co='claude --model opus --effort medium'
