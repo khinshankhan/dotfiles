@@ -39,12 +39,37 @@ c() {
     return 1
 }
 alias cc='claude --dangerously-skip-permissions'
-# thinking: specs and reviews
-alias co='claude --model opus --effort medium'
-# chores: fixes, tests, notes, git
-alias cs='claude --model sonnet --effort low'
-# coordinator: briefs and dispatch for roundhouse, writes no product code
-alias cr='claude --model opus --effort medium --append-system-prompt-file ~/den/khinshankhan/roundhouse/lane.0/coordinator.md'
+
+# agents by role, not by tool. AGENT picks which CLI fills the role: claude
+# (default) or codex. Set it per shell (export AGENT=codex) or per call (AGENT=codex co).
+#   co  thinking: specs and reviews
+#   cs  chores: fixes, tests, notes, git
+#   cr  coordinator: briefs and dispatch for roundhouse, writes no product code
+_agent() {
+    local name="$1" role="$2"
+    shift 2
+    case "${AGENT:-claude}:$role" in
+        claude:think) claude --model opus --effort medium "$@" ;;
+        claude:chore) claude --model sonnet --effort low "$@" ;;
+        claude:coord) claude --model opus --effort medium \
+            --append-system-prompt-file ~/den/khinshankhan/roundhouse/lane.0/coordinator.md "$@" ;;
+        codex:think) codex --model gpt-6-astra -c model_reasoning_effort=medium "$@" ;;
+        codex:chore) codex --model gpt-6.1-sol -c model_reasoning_effort=low "$@" ;;
+        # -c parses its value as TOML and falls back to the raw string, which
+        # is what a markdown file comes through as
+        codex:coord) codex --model gpt-6-astra -c model_reasoning_effort=medium \
+            -c "developer_instructions=$(cat ~/den/khinshankhan/roundhouse/lane.0/coordinator.md)" "$@" ;;
+        *)
+            echo "$name: unknown AGENT '$AGENT' (want claude or codex)" >&2
+            return 1 ;;
+    esac
+}
+# drop the old aliases first, or re-sourcing this file in a live zsh expands
+# them inside the function definitions below
+unalias co cs cr 2>/dev/null
+co() { _agent co think "$@"; }
+cs() { _agent cs chore "$@"; }
+cr() { _agent cr coord "$@"; }
 
 alias x='codex'
 alias xx='codex --approval-mode full-auto'
