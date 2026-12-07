@@ -12,11 +12,14 @@ command -v jq >/dev/null || die "jq not found"
 resolve_command
 resolve_dir
 
-# Rex runs the command itself, so no shell-startup handoff is needed. Its
-# arguments reach the program unchanged; --interactive reads ~/.zshrc first, so
-# the command sees the same environment as one typed at a prompt.
+# Rex runs the command itself, so no shell-startup handoff is needed, and its
+# arguments reach the program unchanged. The command gets the login shell's
+# environment but not ~/.zshrc: --interactive would load the whole interactive
+# config first, which adds about 2.5s before the command starts (tmux takes
+# 0.2s). The cost is a slightly different PATH from an interactive shell: no
+# nvm node, and the nix profile comes later.
 if [ "$attach" = none ]; then focus=--focus=false; else focus=--focus=true; fi
-run_args=(--cwd "$dir" "$focus" --interactive --)
+run_args=(--cwd "$dir" "$focus" --)
 run_args+=("$command_bin" ${command_args[@]+"${command_args[@]}"})
 
 session_id=""
@@ -34,16 +37,23 @@ fi
 
 if [ -n "$workspace" ] && [ -z "$session_id" ]; then
   # A new session already has a window; launch there.
-  new_args=(new "$workspace" --cwd "$dir" --interactive)
+  new_args=(new "$workspace" --cwd "$dir")
   if [ -n "$label" ]; then new_args+=(--window "$label"); fi
-  rex "${new_args[@]}" -- "$command_bin" ${command_args[@]+"${command_args[@]}"} >/dev/null
+  created="$(rex "${new_args[@]}" --json -- "$command_bin" ${command_args[@]+"${command_args[@]}"})"
+  block="$(printf '%s' "$created" | jq -er '.initial_windows[0].block_ids[0]')"
 else
   win_args=(window new)
   if [ -n "$session_id" ]; then win_args+=(-s "$session_id"); fi
   if [ -n "$label" ]; then win_args+=("$label"); fi
-  rex "${win_args[@]}" "${run_args[@]}" >/dev/null
+  created="$(rex "${win_args[@]}" --json "${run_args[@]}")"
+  block="$(printf '%s' "$created" | jq -er '.block_ids[0]')"
 fi
 
+# Showing another session is a client action, which needs Remote Control in
+# Rex.app; muxloc-rex focus tries it and ignores a refusal.
 case "$attach" in
-  switch | window) /usr/bin/open -a Rex ;;
+  switch | window)
+    muxloc-rex focus "$block" || true
+    /usr/bin/open -a Rex
+    ;;
 esac

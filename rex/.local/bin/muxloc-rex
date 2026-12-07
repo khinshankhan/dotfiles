@@ -45,17 +45,26 @@ active() {
 }
 
 # focus needs no pane of our own: it runs from anywhere, eg a notification
-# click. Rex's block focus takes the id, and the server resolves it.
+# click. Rex only resolves a block inside the session it is told about (the
+# current one by default), so find the block's session first.
 if [ "${1:-}" = focus ]; then
   [ -n "${2:-}" ] && have rex && have jq || exit 1
-  rex block focus "$2" >/dev/null 2>&1 || exit 1
+  block_session=""
+  for candidate in $(rex ls --json 2>/dev/null | jq -r '.sessions[].session_id'); do
+    if rex block inspect -s "$candidate" "$2" --json >/dev/null 2>&1; then
+      block_session="$candidate"
+      break
+    fi
+  done
+  [ -n "$block_session" ] || exit 1
+  rex block focus -s "$block_session" "$2" >/dev/null 2>&1 || exit 1
   # Showing the session is a client action; it needs Remote Control, so a
   # refusal is not a failure of the focus itself.
-  read -r s w < <(rex block inspect "$2" --json 2>/dev/null \
-    | jq -r '.session_id as $s | .block | "\($s) \(.window_id)"')
-  if [ -n "${s:-}" ] && [ "$s" != null ]; then
-    rex do session.select "session_id=$s" "window_id=$w" >/dev/null 2>&1
-  fi
+  window="$(rex block inspect -s "$block_session" "$2" --json 2>/dev/null \
+    | jq -r '.block.window_id // empty')"
+  rex do session.select "session_id=$block_session" ${window:+"window_id=$window"} \
+    >/dev/null 2>&1 \
+    || echo "muxloc-rex: focused the block, but showing its session needs Remote Control in Rex.app (Settings > General)" >&2
   exit 0
 fi
 
