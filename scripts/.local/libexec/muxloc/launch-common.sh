@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Launch a command in tmux or Herdr, from a terminal or a GUI caller.
+# Launch a command in <rex|tmux|herdr> from a terminal or a GUI caller.
 #
-# Usage: muxloc launch --backend <tmux|herdr> --command EXE [options] [-- args...]
+# Usage: muxloc launch --backend <rex|tmux|herdr> --command EXE [options] [-- args...]
 #        t launch --command EXE [options] [-- args...]
 #        herdrctl launch --command EXE [options] [-- args...]
+#        rexctl launch --command EXE [options] [-- args...]
 #
 # Options:
-#   --backend MUX        tmux or herdr (required for muxloc launch)
+#   --backend MUX        tmux, herdr or rex (required for muxloc launch)
 #   --command EXE        executable name or path (required)
 #   --dir PATH           run in this directory
 #   --fallback-dir PATH  use the focused pane's directory, else PATH (default: PWD)
 #   --workspace NAME     reuse or create a workspace/session (tmux default: flow;
-#                        Herdr default: current; an existing Herdr ID also works)
+#                        Herdr and Rex default: current; an existing ID also works)
 #   --tab NAME           optional tab/window name (default: automatic naming)
 #   --attach MODE        switch, window, or none (default: switch)
 #   --keeper NAME        tmux idle window (default: session name)
@@ -20,7 +21,7 @@
 # Arguments after -- are passed unchanged, never interpreted as shell code.
 # For shell syntax, explicitly launch a shell, eg --command sh -- -c '...'.
 # Terminal activation uses Ghostty on macOS; use --attach none on other
-# systems, with Herdr already running if selected.
+# systems, with Herdr already running if selected. Rex activates Rex.app.
 #
 # Examples:
 #   muxloc launch --backend tmux --command npm -- run dev
@@ -64,7 +65,7 @@ parse_launch_options() {
   command_args=("$@")
   [ -n "$launch_command" ] || usage_error "--command is required"
   case "$attach" in switch | window | none) ;; *) usage_error "invalid attach mode: $attach" ;; esac
-  case "$backend" in tmux | herdr) ;; *) usage_error "--backend must be tmux or herdr" ;; esac
+  case "$backend" in rex | tmux | herdr) ;; *) usage_error "--backend must be <rex|tmux|herdr>" ;; esac
   if [ "$attach" != none ] && [ "$(uname -s)" != Darwin ]; then
     usage_error "terminal activation requires macOS; use --attach none"
   fi

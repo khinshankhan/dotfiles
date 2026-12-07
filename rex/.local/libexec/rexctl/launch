@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Run a command in a new window, optionally reusing or creating a session.
+set -euo pipefail
+backend=rex
+# shellcheck source=scripts/.local/libexec/muxloc/launch-common.sh
+source "$HOME/.local/libexec/muxloc/launch-common.sh"
+parse_launch_options "$@"
+[ "$backend" = rex ] || usage_error "this command launches rex"
+command -v rex >/dev/null || die "rex not found"
+command -v jq >/dev/null || die "jq not found"
+[ -z "$keeper" ] || usage_error "--keeper is for tmux"
+resolve_command
+resolve_dir
+
+# Rex runs the command itself, so no shell-startup handoff is needed. Its
+# arguments reach the program unchanged; --interactive reads ~/.zshrc first, so
+# the command sees the same environment as one typed at a prompt.
+if [ "$attach" = none ]; then focus=--focus=false; else focus=--focus=true; fi
+run_args=(--cwd "$dir" "$focus" --interactive --)
+run_args+=("$command_bin" ${command_args[@]+"${command_args[@]}"})
+
+session_id=""
+if [ -n "$workspace" ]; then
+  session_json="$(rex ls --json 2>/dev/null)" || die "Rex is not running"
+  session_id="$(printf '%s' "$session_json" | jq -er --arg name "$workspace" '
+    .sessions
+    | (map(select(.session_id == $name)) | first) as $by_id
+    | if $by_id then $by_id.session_id
+      else map(select(.label == $name))
+        | if length > 1 then error("ambiguous session name; use its ID")
+          else .[0].session_id // "" end
+      end')"
+fi
+
+if [ -n "$workspace" ] && [ -z "$session_id" ]; then
+  # A new session already has a window; launch there.
+  new_args=(new "$workspace" --cwd "$dir" --interactive)
+  if [ -n "$label" ]; then new_args+=(--window "$label"); fi
+  rex "${new_args[@]}" -- "$command_bin" ${command_args[@]+"${command_args[@]}"} >/dev/null
+else
+  win_args=(window new)
+  if [ -n "$session_id" ]; then win_args+=(-s "$session_id"); fi
+  if [ -n "$label" ]; then win_args+=("$label"); fi
+  rex "${win_args[@]}" "${run_args[@]}" >/dev/null
+fi
+
+case "$attach" in
+  switch | window) /usr/bin/open -a Rex ;;
+esac

@@ -13,8 +13,8 @@ spoon.DjiWispr:bindHotkeys({
 
 hs.loadSpoon("FlowCommand")
 
--- Choose "tmux" or "herdr" for voice-launched commands.
-local flowBackend = "herdr"
+-- Choose muxloc-supported backend for voice-launched commands.
+local flowBackend = "rex"
 
 -- Cleared first so a reload re-registers rather than duplicating.
 spoon.FlowCommand:clearCommands()
@@ -27,7 +27,7 @@ spoon.FlowCommand:addCommand({
     os.getenv("HOME") .. "/.local/bin/muxloc", "launch",
     "--backend", flowBackend,
     "--workspace", "flow",
-    "--fallback-dir", os.getenv("HOME") .. "/development/lab",
+    "--fallback-dir", os.getenv("HOME") .. "/den/khinshankhan",
     "--attach", "switch",
     "--command", "claude",
     "--", "--",

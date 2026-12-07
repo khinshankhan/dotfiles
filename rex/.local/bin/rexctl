@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # rexctl -- copy things about this Rex pane.
 #
-# Usage: rexctl id [-c|--copy]        this pane's block id
+# Usage: rexctl launch [options]      run a command in a new window (see launch --help)
+#        rexctl id [-c|--copy]        this pane's block id
 #        rexctl session [-c|--copy]   this pane's Claude session id
 #
 # The pane is the one named by REX_BLOCK, which Rex sets in every terminal. A
@@ -22,6 +23,23 @@ PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 # has neither; the Current link is the same bundle.
 rex_app="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current"
 PATH="$PATH${REX_BIN_DIR:+:$REX_BIN_DIR}:$rex_app/Rex Server.app/Contents/MacOS"
+
+# launch lives in libexec/rexctl/, found the way herdrctl finds its own: prefer
+# the stowed ~/.local/libexec copy, else follow this script's real path.
+if [ "${1:-}" = launch ]; then
+  libexecdir="$HOME/.local/libexec/rexctl"
+  if [ ! -d "$libexecdir" ]; then
+    src="${BASH_SOURCE[0]}"
+    while [ -L "$src" ]; do
+      dir="$(cd -P "$(dirname "$src")" >/dev/null 2>&1 && pwd)"
+      src="$(readlink "$src")"
+      [ "${src#/}" = "$src" ] && src="$dir/$src"
+    done
+    libexecdir="$(cd -P "$(dirname "$src")" >/dev/null 2>&1 && pwd)/../libexec/rexctl"
+  fi
+  shift
+  exec "$libexecdir/launch" "$@"
+fi
 
 cmd="${1:-}"
 copy=false

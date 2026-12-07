@@ -28,9 +28,10 @@
 #
 # Backends are muxloc-<mux> scripts on PATH (muxloc-herdr, muxloc-tmux, ...),
 # each answering `active` plus the fields and actions above. The first active
-# one wins: $order first, then any other muxloc-* on PATH. tmux goes before
-# herdr, so a tmux session started inside a herdr pane (eg the temporal
-# scripts) reports the tmux location.
+# one wins: $order (rex, tmux, herdr) first, then any other muxloc-* on PATH.
+# tmux goes before herdr, so a tmux session started inside a herdr pane (eg the
+# temporal scripts) reports the tmux location. rex goes first, so a tmux session
+# inside a Rex pane reports the Rex location, since REX_BLOCK is inherited.
 #
 # A field prints its value and exits 0, or prints nothing and exits 1 when no
 # backend is active or the field is unknown there.
@@ -62,7 +63,7 @@ if [ "${1:-}" = launch ]; then
   exec "$(dirname "$muxloc_source")/../libexec/muxloc/launch" "$@"
 fi
 
-order="tmux herdr"
+order="rex tmux herdr"
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
