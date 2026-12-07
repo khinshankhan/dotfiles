@@ -27,3 +27,9 @@
 # installs its own file there.
 .config/opencode
 .config/opencode/plugins
+
+# Antigravity CLI (agy). The gemini package links custom agents into
+# config/agents/; agy keeps its own state in antigravity-cli/ next to it.
+.gemini
+.gemini/config
+.gemini/config/agents

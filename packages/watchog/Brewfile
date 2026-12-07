@@ -48,7 +48,8 @@ brew "nvm"                                     # because node ships a new major 
 
 # shell / cli utilities
 cask "1password-cli"                           # bitwarden, if bitwarden had a sales team
-cask "grok-build"                              # the other agent, now with a second opinion
+cask "antigravity-cli"                         # agy: weightless name, very much weighted bill
+cask "grok-build"                              # grok: means to understand deeply, ships on the first guess
 brew "gnupg"                                   # signs, encrypts, and anchors the postgis/poppler deps
 brew "terminal-notifier"                       # so long-running jobs can finally text you back
 
