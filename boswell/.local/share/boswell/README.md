@@ -1,7 +1,7 @@
 # boswell
 
-Browse and search your old Claude Code, Codex and pi sessions from one
-terminal UI.
+Browse and search your old Claude Code, Codex, pi and Antigravity (`agy`)
+sessions from one terminal UI.
 
 ```
 make install      # puts boswell in ~/.local/bin (PREFIX=... to change)
@@ -9,16 +9,18 @@ boswell           # open the browser
 ```
 
 Sessions are read in place from each agent's own log directory
-(`~/.claude/projects`, `~/.codex/sessions`, `~/.pi/agent/sessions`), honoring
-`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `PI_CODING_AGENT_DIR`. Nothing is
-copied or modified.
+(`~/.claude/projects`, `~/.codex/sessions`, `~/.pi/agent/sessions`,
+`~/.gemini/antigravity-cli/conversations`), honoring `CLAUDE_CONFIG_DIR`,
+`CODEX_HOME` and `PI_CODING_AGENT_DIR`. Nothing is copied or modified.
+Antigravity keeps each conversation in a SQLite file; boswell opens it
+read-only, and takes the title and directory from the CLI's own cache.
 
 ## The browser
 
 The list shows every session, newest first, with the agent, the directory it
 ran in, its short session id and its title. A green dot marks a session that
 is open right now (orange while it is working a turn). Claude Code reports
-this exactly; for Codex and pi a session counts as live when its log was
+this exactly; for Codex, pi and Antigravity a session counts as live when its log was
 written in the last two minutes.
 
 | key           | action                                              |
@@ -29,7 +31,7 @@ written in the last two minutes.
 | `s`           | search the contents of every session                |
 | `o`           | show only open sessions                             |
 | `i`           | copy the session id                                 |
-| `tab` `shift-tab` | switch tab: all, claude, codex, pi (or `1`-`4`) |
+| `tab` `shift-tab` | switch tab: all, claude, codex, pi, agy (or `1`-`5`) |
 | `r`           | print and copy the command that resumes the session |
 | `esc`         | clear the filter or search                          |
 | `q`           | quit                                                |
