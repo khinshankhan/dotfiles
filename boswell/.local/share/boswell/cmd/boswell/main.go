@@ -200,7 +200,7 @@ func runCat(home string, args []string) error {
 			Messages []messageJSON `json:"messages"`
 		}{toSessionJSON(info, session.LiveSessions(home), time.Now()), toMessagesJSON(msgs)})
 	}
-	fmt.Print(plainText(msgs, info.Source, display{tools: toolsCompact}, 100))
+	fmt.Print(PlainText(msgs, info.Source, Display{Tools: ToolsCompact}, 100))
 	return nil
 }
 

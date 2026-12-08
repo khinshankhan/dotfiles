@@ -14,26 +14,26 @@ func TestFindLinksTrimsSentencePunctuation(t *testing.T) {
 		"ticket https://linear.app/numeralhq/issue/P-1;": "https://linear.app/numeralhq/issue/P-1",
 	}
 	for in, want := range cases {
-		got := findLinks(in)
-		if len(got) != 1 || got[0].url != want {
+		got := FindLinks(in)
+		if len(got) != 1 || got[0].Url != want {
 			t.Errorf("findLinks(%q) = %+v, want %q", in, got, want)
 		}
 	}
-	if got := findLinks("ftp://example.com or just https://"); len(got) != 0 {
+	if got := FindLinks("ftp://example.com or just https://"); len(got) != 0 {
 		t.Errorf("only real web links count: %+v", got)
 	}
 }
 
 func TestLinkAtUsesScreenColumns(t *testing.T) {
 	text := "  go to https://example.com now"
-	links := findLinks(text)
-	if linkAt(text, links, 3) != -1 {
+	links := FindLinks(text)
+	if LinkAt(text, links, 3) != -1 {
 		t.Error("column before the link matched")
 	}
-	if linkAt(text, links, 8) != 0 || linkAt(text, links, 25) != 0 {
+	if LinkAt(text, links, 8) != 0 || LinkAt(text, links, 25) != 0 {
 		t.Error("columns inside the link should match")
 	}
-	if linkAt(text, links, 28) != -1 {
+	if LinkAt(text, links, 28) != -1 {
 		t.Error("column after the link matched")
 	}
 }

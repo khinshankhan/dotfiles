@@ -5,37 +5,37 @@ import (
 	"strings"
 )
 
-type attr uint8
+type Attr uint8
 
 const (
-	attrBold attr = 1 << iota
-	attrCode
-	attrLink // a web link
-	attrHot  // the link under the mouse
+	AttrBold Attr = 1 << iota
+	AttrCode
+	AttrLink // a web link
+	AttrHot  // the link under the mouse
 )
 
-// span marks bytes [start, end) of a line as bold or inline code.
-type span struct {
-	start, end int
-	attr       attr
+// Span marks bytes [start, end) of a line as bold or inline code.
+type Span struct {
+	Start, End int
+	Attr       Attr
 }
 
 // inline strips **bold** and `code` markers from one line of text and
 // returns the plain text with spans for what the markers covered. A marker
 // with no partner is left as written.
-func inline(s string) (string, []span) {
+func inline(s string) (string, []Span) {
 	if !strings.ContainsAny(s, "*`") {
 		return s, nil
 	}
 	var b strings.Builder
-	var spans []span
+	var spans []Span
 	for i := 0; i < len(s); {
 		switch {
 		case s[i] == '`':
 			if end := strings.IndexByte(s[i+1:], '`'); end > 0 {
 				start := b.Len()
 				b.WriteString(s[i+1 : i+1+end])
-				spans = append(spans, span{start, b.Len(), attrCode})
+				spans = append(spans, Span{start, b.Len(), AttrCode})
 				i += end + 2
 				continue
 			}
@@ -43,7 +43,7 @@ func inline(s string) (string, []span) {
 			if end := strings.Index(s[i+2:], "**"); end > 0 {
 				start := b.Len()
 				b.WriteString(s[i+2 : i+2+end])
-				spans = append(spans, span{start, b.Len(), attrBold})
+				spans = append(spans, Span{start, b.Len(), AttrBold})
 				i += end + 4
 				continue
 			}
@@ -62,8 +62,8 @@ var (
 // mdLine is one wrapped line of rendered markdown.
 type mdLine struct {
 	text  string
-	kind  lineKind
-	spans []span
+	kind  LineKind
+	spans []Span
 }
 
 // markdown lays agent text out for a width: headings bold, bullets with a
@@ -80,7 +80,7 @@ func markdown(text string, width int) []mdLine {
 		}
 		if inFence {
 			for _, l := range wrap(src, width) {
-				out = append(out, mdLine{text: l, kind: lineCode})
+				out = append(out, mdLine{text: l, kind: LineCode})
 			}
 			continue
 		}
@@ -103,17 +103,17 @@ func markdown(text string, width int) []mdLine {
 			if n > 0 {
 				lead = strings.Repeat(" ", len(prefix))
 			}
-			var rowSpans []span
+			var rowSpans []Span
 			if bold {
-				rowSpans = []span{{0, len(lead) + len(sg.text), attrBold}}
+				rowSpans = []Span{{0, len(lead) + len(sg.text), AttrBold}}
 			}
 			for _, sp := range spans {
-				from, to := max(sp.start, sg.off), min(sp.end, sg.off+len(sg.text))
+				from, to := max(sp.Start, sg.off), min(sp.End, sg.off+len(sg.text))
 				if from < to && !bold {
-					rowSpans = append(rowSpans, span{from - sg.off + len(lead), to - sg.off + len(lead), sp.attr})
+					rowSpans = append(rowSpans, Span{from - sg.off + len(lead), to - sg.off + len(lead), sp.Attr})
 				}
 			}
-			out = append(out, mdLine{text: lead + sg.text, kind: lineText, spans: rowSpans})
+			out = append(out, mdLine{text: lead + sg.text, kind: LineText, spans: rowSpans})
 		}
 	}
 	return out

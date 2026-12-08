@@ -10,20 +10,20 @@ import (
 	"github.com/khinshankhan/boswell/session"
 )
 
-// toolMode is how much of each tool call the transcript shows.
-type toolMode int
+// ToolMode is how much of each tool call the transcript shows.
+type ToolMode int
 
 const (
-	toolsGrouped toolMode = iota // each run of calls folded into one summary line
-	toolsCompact                 // one line per call, output only when it failed
-	toolsShort                   // the call on one line, the first lines of output
-	toolsFull                    // everything
-	toolsHidden                  // conversation only
+	ToolsGrouped ToolMode = iota // each run of calls folded into one summary line
+	ToolsCompact                 // one line per call, output only when it failed
+	ToolsShort                   // the call on one line, the first lines of output
+	ToolsFull                    // everything
+	ToolsHidden                  // conversation only
 )
 
-const toolModes = 5
+const ToolModes = 5
 
-func (t toolMode) String() string {
+func (t ToolMode) String() string {
 	return [...]string{"grouped", "compact", "short", "full", "hidden"}[t]
 }
 
@@ -33,75 +33,75 @@ const (
 	shortPasteLines  = 10
 )
 
-type display struct {
-	tools    toolMode
-	thinking bool
-	meta     bool
-	// expanded holds the groups opened by hand, by the index of their first
+type Display struct {
+	Tools    ToolMode
+	Thinking bool
+	Meta     bool
+	// Expanded holds the groups opened by hand, by the index of their first
 	// message. terms are the search words: a group that contains one opens
 	// itself so the match can be seen.
-	expanded map[int]bool
-	// calls holds single calls opened by hand, by message index.
-	calls map[int]bool
-	terms []string
+	Expanded map[int]bool
+	// Calls holds single Calls opened by hand, by message index.
+	Calls map[int]bool
+	Terms []string
 }
 
-type lineKind int
+type LineKind int
 
 const (
-	lineText lineKind = iota
-	lineHeaderUser
-	lineHeaderAgent
-	lineHeaderOther
-	lineThinking
-	lineToolCall
-	lineToolOut
-	lineToolErr
-	lineMeta
-	lineFold
-	lineBlank
-	lineGroup
-	lineGroupErr
-	lineRule
-	lineUserText
-	lineCode
-	lineImage
-	linePasted
-	linePasteHead
+	LineText LineKind = iota
+	LineHeaderUser
+	LineHeaderAgent
+	LineHeaderOther
+	LineThinking
+	LineToolCall
+	LineToolOut
+	LineToolErr
+	LineMeta
+	LineFold
+	LineBlank
+	LineGroup
+	LineGroupErr
+	LineRule
+	LineUserText
+	LineCode
+	LineImage
+	LinePasted
+	LinePasteHead
 )
 
-// line is one screen row of the transcript, plain text plus how to style
+// Line is one screen row of the transcript, plain text plus how to style
 // it. Keeping text unstyled until draw time makes search and copy simple.
-type line struct {
-	text  string
-	kind  lineKind
-	msg   int // index into the message slice; -1 for spacing
-	spans []span
-	// fold says what opening this line does: nothing, open the folded run
+type Line struct {
+	Text  string
+	Kind  LineKind
+	Msg   int // index into the message slice; -1 for spacing
+	Spans []Span
+	// Fold says what opening this line does: nothing, open the folded run
 	// of calls it heads, or open the one call it shows.
-	fold foldKind
-	// arg picks one of several things a line can open: which image.
-	arg int
+	Fold FoldKind
+	// Arg picks one of several things a line can open: which image.
+	Arg int
 }
 
-type foldKind int
+type FoldKind int
 
 const (
-	foldNone foldKind = iota
-	foldGroup
-	foldCall
-	foldImage // opens one attached image in the system viewer
+	FoldNone FoldKind = iota
+	FoldGroup
+	FoldCall
+	FoldImage // opens one attached image in the system viewer
 )
 
 // visible reports whether a message shows under the current toggles.
-func (d display) visible(m session.Message) bool {
+func (d Display) visible(m session.Message) bool {
 	switch m.Kind {
 	case session.KindThinking:
-		return d.thinking
+		return d.Thinking
 	case session.KindMeta:
-		return d.meta
+		return d.Meta
 	case session.KindToolCall, session.KindToolResult:
-		return d.tools != toolsHidden
+		return d.Tools != ToolsHidden
 	}
 	return true
 }
@@ -160,14 +160,14 @@ func order(msgs []session.Message) []int {
 	return out
 }
 
-// buildLines lays out the transcript for a width. Turns are separated by a
+// BuildLines lays out the transcript for a width. Turns are separated by a
 // rule and each message gets a header naming who spoke, except tool output,
 // which sits under its call.
-func buildLines(msgs []session.Message, src session.Source, d display, width int) []line {
+func BuildLines(msgs []session.Message, src session.Source, d Display, width int) []Line {
 	width = min(width, maxTextWidth)
-	var out []line
-	add := func(text string, kind lineKind, msg int) {
-		out = append(out, line{text: text, kind: kind, msg: msg})
+	var out []Line
+	add := func(text string, kind LineKind, msg int) {
+		out = append(out, Line{Text: text, Kind: kind, Msg: msg})
 	}
 	// result is each call's output, so a compact call line can say how much
 	// output it produced.
@@ -188,13 +188,13 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 	// callOpen is whether a call shows its full input and output: opened by
 	// hand, or because it holds a search match.
 	callOpen := func(i int) bool {
-		if d.tools == toolsHidden || d.tools == toolsFull {
+		if d.Tools == ToolsHidden || d.Tools == ToolsFull {
 			return false
 		}
-		if d.calls[i] {
+		if d.Calls[i] {
 			return true
 		}
-		if len(d.terms) == 0 {
+		if len(d.Terms) == 0 {
 			return false
 		}
 		m := msgs[i]
@@ -203,15 +203,15 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			text += " " + msgs[ri].Text
 		}
 		text = strings.ToLower(text)
-		for _, t := range d.terms {
+		for _, t := range d.Terms {
 			if strings.Contains(text, t) {
 				return true
 			}
 		}
 		return false
 	}
-	foldable := func(k foldKind) {
-		out[len(out)-1].fold = k
+	foldable := func(k FoldKind) {
+		out[len(out)-1].Fold = k
 	}
 	// speaker is who the last thing shown belongs to. The agent's text,
 	// thinking and tool calls all count as the agent, so its name appears
@@ -226,12 +226,12 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 	var last time.Time
 	ordered := order(msgs)
 	var groups map[int]*group
-	if d.tools == toolsGrouped {
+	if d.Tools == ToolsGrouped {
 		groups = groupRuns(msgs, ordered, d)
 	}
-	mode := d.tools
-	if mode == toolsGrouped {
-		mode = toolsCompact
+	mode := d.Tools
+	if mode == ToolsGrouped {
+		mode = ToolsCompact
 	}
 	for _, i := range ordered {
 		m := msgs[i]
@@ -239,23 +239,23 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			continue
 		}
 		if g := groups[i]; g != nil {
-			open := d.expanded[g.first] || g.matches(msgs, d.terms)
+			open := d.Expanded[g.first] || g.matches(msgs, d.Terms)
 			if i == g.first {
 				if speaker != agent {
-					add("", lineBlank, -1)
-					add(string(src)+stampOf(m), lineHeaderAgent, i)
+					add("", LineBlank, -1)
+					add(string(src)+stampOf(m), LineHeaderAgent, i)
 				}
 				speaker = agent
-				add("", lineBlank, -1)
-				marker, kind := "> ", lineGroup
+				add("", LineBlank, -1)
+				marker, kind := "> ", LineGroup
 				if open {
 					marker = "v "
 				}
 				if g.failed > 0 {
-					kind = lineGroupErr
+					kind = LineGroupErr
 				}
 				add(ansi.Truncate("  "+marker+g.summary(msgs), width, "..."), kind, i)
-				foldable(foldGroup)
+				foldable(FoldGroup)
 			}
 			if !open {
 				prevKind = m.Kind
@@ -266,122 +266,122 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 		switch m.Kind {
 		case session.KindUser:
 			turn++
-			add("", lineBlank, -1)
-			add(strings.Repeat("-", width), lineRule, -1)
-			add("", lineBlank, -1)
+			add("", LineBlank, -1)
+			add(strings.Repeat("-", width), LineRule, -1)
+			add("", LineBlank, -1)
 			gap := ""
 			if !last.IsZero() && !m.Time.IsZero() && m.Time.Sub(last) >= time.Minute {
 				gap = "  (+" + formatSpan(m.Time.Sub(last)) + ")"
 			}
-			add(fmt.Sprintf("you  #%d%s%s", turn, stamp, gap), lineHeaderUser, i)
+			add(fmt.Sprintf("you  #%d%s%s", turn, stamp, gap), LineHeaderUser, i)
 			speaker = person
-			for _, b := range userBlocks(m.Text) {
-				if !b.pasted {
-					for _, l := range wrapProse(strings.Join(b.lines, "\n"), width-4) {
-						add("  "+l, lineUserText, i)
+			for _, b := range UserBlocks(m.Text) {
+				if !b.Pasted {
+					for _, l := range wrapProse(strings.Join(b.Lines, "\n"), width-4) {
+						add("  "+l, LineUserText, i)
 					}
 					continue
 				}
-				add(fmt.Sprintf("  [pasted text, %s]", plural(len(b.lines), "line")), linePasteHead, i)
-				shown := b.lines
-				if d.tools != toolsFull && len(shown) > shortPasteLines {
+				add(fmt.Sprintf("  [pasted text, %s]", plural(len(b.Lines), "line")), LinePasteHead, i)
+				shown := b.Lines
+				if d.Tools != ToolsFull && len(shown) > shortPasteLines {
 					shown = shown[:shortPasteLines]
 				}
 				for _, l := range wrapProse(strings.Join(shown, "\n"), width-4) {
-					add("  "+l, linePasted, i)
+					add("  "+l, LinePasted, i)
 				}
-				if len(shown) < len(b.lines) {
-					add(fmt.Sprintf("  ... %d more lines (t to expand)", len(b.lines)-len(shown)), lineFold, i)
+				if len(shown) < len(b.Lines) {
+					add(fmt.Sprintf("  ... %d more lines (t to expand)", len(b.Lines)-len(shown)), LineFold, i)
 				}
 			}
 			for n, img := range m.Images {
-				add("  "+imageLabel(n+1, img), lineImage, i)
+				add("  "+imageLabel(n+1, img), LineImage, i)
 				if len(img.Data) > 0 {
-					foldable(foldImage)
-					out[len(out)-1].arg = n
+					foldable(FoldImage)
+					out[len(out)-1].Arg = n
 				}
 			}
 		case session.KindAssistant:
 			if speaker != agent {
-				add("", lineBlank, -1)
-				add(string(src)+stamp, lineHeaderAgent, i)
+				add("", LineBlank, -1)
+				add(string(src)+stamp, LineHeaderAgent, i)
 			} else {
-				add("", lineBlank, i)
+				add("", LineBlank, i)
 			}
 			speaker = agent
 			for _, l := range markdown(m.Text, width-2) {
-				shifted := make([]span, len(l.spans))
+				shifted := make([]Span, len(l.spans))
 				for k, sp := range l.spans {
-					shifted[k] = span{sp.start + 2, sp.end + 2, sp.attr}
+					shifted[k] = Span{sp.Start + 2, sp.End + 2, sp.Attr}
 				}
-				out = append(out, line{text: "  " + l.text, kind: l.kind, msg: i, spans: shifted})
+				out = append(out, Line{Text: "  " + l.text, Kind: l.kind, Msg: i, Spans: shifted})
 			}
 		case session.KindThinking:
 			if speaker != agent {
-				add("", lineBlank, -1)
-				add(string(src)+stamp, lineHeaderAgent, i)
+				add("", LineBlank, -1)
+				add(string(src)+stamp, LineHeaderAgent, i)
 			}
 			speaker = agent
-			add("", lineBlank, -1)
-			add("  thinking", lineHeaderOther, i)
+			add("", LineBlank, -1)
+			add("  thinking", LineHeaderOther, i)
 			for _, l := range wrap(m.Text, width-4) {
-				add("    "+l, lineThinking, i)
+				add("    "+l, LineThinking, i)
 			}
 		case session.KindMeta:
 			speaker = other
-			add("", lineBlank, -1)
+			add("", LineBlank, -1)
 			name := "context"
 			if m.Name != "" {
 				name += " (" + m.Name + ")"
 			}
-			add("  "+name+stamp, lineHeaderOther, i)
+			add("  "+name+stamp, LineHeaderOther, i)
 			for _, l := range wrap(m.Text, width-4) {
-				add("    "+l, lineMeta, i)
+				add("    "+l, LineMeta, i)
 			}
 		case session.KindToolCall:
 			if speaker != agent {
-				add("", lineBlank, -1)
-				add(string(src)+stamp, lineHeaderAgent, i)
+				add("", LineBlank, -1)
+				add(string(src)+stamp, LineHeaderAgent, i)
 			}
 			speaker = agent
 			// Space a call off from what came before. Compact calls sit
 			// together as a list.
-			cm, canFold := mode, d.tools != toolsFull && d.tools != toolsHidden
+			cm, canFold := mode, d.Tools != ToolsFull && d.Tools != ToolsHidden
 			if callOpen(i) {
-				cm = toolsFull
+				cm = ToolsFull
 			}
-			if (prevKind != session.KindToolCall || cm == toolsFull) && groups[i] == nil {
-				add("", lineBlank, -1)
+			if (prevKind != session.KindToolCall || cm == ToolsFull) && groups[i] == nil {
+				add("", LineBlank, -1)
 			}
 			switch cm {
-			case toolsFull:
-				add("  $ "+m.Name, lineToolCall, i)
+			case ToolsFull:
+				add("  $ "+m.Name, LineToolCall, i)
 				if canFold {
-					foldable(foldCall)
+					foldable(FoldCall)
 				}
 				for _, l := range wrap(m.Text, width-6) {
-					add("      "+l, lineToolCall, i)
+					add("      "+l, LineToolCall, i)
 				}
-			case toolsCompact:
-				text, kind := "  $ "+m.Name+"  "+m.Summary, lineToolCall
+			case ToolsCompact:
+				text, kind := "  $ "+m.Name+"  "+m.Summary, LineToolCall
 				note := ""
 				if ri, ok := result[m.CallID]; ok {
 					if msgs[ri].IsError {
-						note, kind = "failed", lineToolErr
+						note, kind = "failed", LineToolErr
 					} else if n := countLines(msgs[ri].Text); n > 0 {
 						note = plural(n, "line")
 					}
 				}
 				add(compactCall(sanitize(text), note, width), kind, i)
-				foldable(foldCall)
+				foldable(FoldCall)
 			default:
-				add(ansi.Truncate(sanitize("  $ "+m.Name+"  "+m.Summary), width, "..."), lineToolCall, i)
-				foldable(foldCall)
+				add(ansi.Truncate(sanitize("  $ "+m.Name+"  "+m.Summary), width, "..."), LineToolCall, i)
+				foldable(FoldCall)
 			}
 		case session.KindToolResult:
-			kind := lineToolOut
+			kind := LineToolOut
 			if m.IsError {
-				kind = lineToolErr
+				kind = LineToolErr
 			}
 			ls := wrap(m.Text, width-6)
 			if len(ls) == 1 && ls[0] == "" {
@@ -390,22 +390,22 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			shown := ls
 			rm := mode
 			if ci, ok := callOf[m.CallID]; ok && callOpen(ci) {
-				rm = toolsFull
+				rm = ToolsFull
 			}
 			switch {
-			case rm == toolsCompact && !m.IsError:
+			case rm == ToolsCompact && !m.IsError:
 				// The call line already says how much output there was.
 				continue
-			case rm == toolsCompact && len(ls) > errorOutputLines:
+			case rm == ToolsCompact && len(ls) > errorOutputLines:
 				shown = ls[:errorOutputLines]
-			case rm == toolsShort && len(ls) > shortOutputLines:
+			case rm == ToolsShort && len(ls) > shortOutputLines:
 				shown = ls[:shortOutputLines]
 			}
 			for _, l := range shown {
 				add("    | "+l, kind, i)
 			}
 			if len(shown) < len(ls) {
-				add(fmt.Sprintf("    | ... %d more lines (t to expand)", len(ls)-len(shown)), lineFold, i)
+				add(fmt.Sprintf("    | ... %d more lines (t to expand)", len(ls)-len(shown)), LineFold, i)
 			}
 		}
 		prevKind = m.Kind
@@ -413,36 +413,36 @@ func buildLines(msgs []session.Message, src session.Source, d display, width int
 			last = m.Time
 		}
 	}
-	for len(out) > 0 && out[0].kind == lineBlank {
+	for len(out) > 0 && out[0].Kind == LineBlank {
 		out = out[1:]
 	}
 	return out
 }
 
-// plainText renders the whole transcript as text for copying, an editor or
+// PlainText renders the whole transcript as text for copying, an editor or
 // a pipe.
-func plainText(msgs []session.Message, src session.Source, d display, width int) string {
+func PlainText(msgs []session.Message, src session.Source, d Display, width int) string {
 	var b strings.Builder
-	for _, l := range buildLines(msgs, src, d, width) {
-		b.WriteString(l.text)
+	for _, l := range BuildLines(msgs, src, d, width) {
+		b.WriteString(l.Text)
 		b.WriteByte('\n')
 	}
 	return b.String()
 }
 
-// messageText is one message as it would be pasted: tool calls keep their
+// MessageText is one message as it would be pasted: tool calls keep their
 // full input, everything else is the raw text.
-func messageText(m session.Message) string {
+func MessageText(m session.Message) string {
 	if m.Kind == session.KindToolCall {
 		return m.Text
 	}
 	return strings.TrimRight(m.Text, "\n")
 }
 
-// textBlock is a run of lines from a prompt, either typed or pasted.
-type textBlock struct {
-	pasted bool
-	lines  []string
+// TextBlock is a run of lines from a prompt, either typed or pasted.
+type TextBlock struct {
+	Pasted bool
+	Lines  []string
 }
 
 var (
@@ -450,12 +450,12 @@ var (
 	pasteCloseRE = regexp.MustCompile(`^\s*</pasted_content\b[^>]*>\s*$`)
 )
 
-// userBlocks splits a prompt into typed and pasted runs. The harness wraps a
+// UserBlocks splits a prompt into typed and pasted runs. The harness wraps a
 // paste in <pasted_content> tags the person never typed, so the tags are
 // dropped and the paste is marked as one. Blank lines at the edges of each
 // run are trimmed.
-func userBlocks(text string) []textBlock {
-	var out []textBlock
+func UserBlocks(text string) []TextBlock {
+	var out []TextBlock
 	var cur []string
 	pasted := false
 	flush := func() {
@@ -466,7 +466,7 @@ func userBlocks(text string) []textBlock {
 			cur = cur[:len(cur)-1]
 		}
 		if len(cur) > 0 {
-			out = append(out, textBlock{pasted: pasted, lines: cur})
+			out = append(out, TextBlock{Pasted: pasted, Lines: cur})
 		}
 		cur = nil
 	}
@@ -537,7 +537,7 @@ type group struct {
 }
 
 // groupRuns finds the runs of visible tool messages, keyed by every member.
-func groupRuns(msgs []session.Message, ordered []int, d display) map[int]*group {
+func groupRuns(msgs []session.Message, ordered []int, d Display) map[int]*group {
 	groups := map[int]*group{}
 	var cur *group
 	for _, i := range ordered {

@@ -7,22 +7,22 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// linkSpan marks bytes [start, end) of a row as a web link.
-type linkSpan struct {
-	start, end int
-	url        string
+// LinkSpan marks bytes [start, end) of a row as a web link.
+type LinkSpan struct {
+	Start, End int
+	Url        string
 }
 
 var linkRE = regexp.MustCompile("https?://[^\\s<>\"'`\\x00-\\x1f]+")
 
-// findLinks lists the http and https links in a row of text. Trailing
+// FindLinks lists the http and https links in a row of text. Trailing
 // punctuation that belongs to the sentence rather than the link is left
 // out, and so is a closing bracket with no opening one inside the link.
-func findLinks(text string) []linkSpan {
+func FindLinks(text string) []LinkSpan {
 	if !strings.Contains(text, "://") {
 		return nil
 	}
-	var out []linkSpan
+	var out []LinkSpan
 	for _, loc := range linkRE.FindAllStringIndex(text, -1) {
 		start, end := loc[0], loc[1]
 		for end > start {
@@ -39,14 +39,14 @@ func findLinks(text string) []linkSpan {
 		}
 	done:
 		if end-start > len("https://") {
-			out = append(out, linkSpan{start, end, text[start:end]})
+			out = append(out, LinkSpan{start, end, text[start:end]})
 		}
 	}
 	return out
 }
 
-// linkAt is the index of the link covering screen column col of text, or -1.
-func linkAt(text string, links []linkSpan, col int) int {
+// LinkAt is the index of the link covering screen column col of text, or -1.
+func LinkAt(text string, links []LinkSpan, col int) int {
 	if col < 0 {
 		return -1
 	}
@@ -61,7 +61,7 @@ func linkAt(text string, links []linkSpan, col int) int {
 		at = len(text)
 	}
 	for k, l := range links {
-		if at >= l.start && at < l.end {
+		if at >= l.Start && at < l.End {
 			return k
 		}
 	}

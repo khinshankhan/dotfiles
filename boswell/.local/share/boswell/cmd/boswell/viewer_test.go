@@ -39,7 +39,7 @@ func TestJumpUserMovesBetweenPrompts(t *testing.T) {
 func TestTogglesKeepTheTopMessage(t *testing.T) {
 	v := newTestViewer()
 	v.jumpUser(1, 5)
-	v.disp.tools = toolsHidden
+	v.disp.Tools = ToolsHidden
 	v.rebuild(v.messageAtTop())
 	if got := v.messageAtTop(); got != 4 {
 		t.Errorf("message at top = %d, want 4", got)
@@ -89,8 +89,8 @@ func TestInlineStripsMarkersAndKeepsSpans(t *testing.T) {
 	if text != "a bold and code x" {
 		t.Fatalf("text = %q", text)
 	}
-	if len(spans) != 2 || text[spans[0].start:spans[0].end] != "bold" || spans[0].attr != attrBold ||
-		text[spans[1].start:spans[1].end] != "code" || spans[1].attr != attrCode {
+	if len(spans) != 2 || text[spans[0].Start:spans[0].End] != "bold" || spans[0].Attr != AttrBold ||
+		text[spans[1].Start:spans[1].End] != "code" || spans[1].Attr != AttrCode {
 		t.Errorf("spans = %+v", spans)
 	}
 	if got, _ := inline("2 ** 3 and a lone ` tick"); got != "2 ** 3 and a lone ` tick" {
@@ -108,11 +108,11 @@ func TestMarkdownHangsBulletsAndDropsFences(t *testing.T) {
 		t.Errorf("bullet lines = %q", texts)
 	}
 	last := lines[len(lines)-1]
-	if last.text != "Title" || len(last.spans) != 1 || last.spans[0].attr != attrBold {
+	if last.text != "Title" || len(last.spans) != 1 || last.spans[0].Attr != AttrBold {
 		t.Errorf("heading = %+v", last)
 	}
 	for _, l := range lines {
-		if l.text == "code here" && l.kind != lineCode {
+		if l.text == "code here" && l.kind != LineCode {
 			t.Error("fenced code not marked as code")
 		}
 		if strings.HasPrefix(l.text, "```") {
@@ -123,10 +123,10 @@ func TestMarkdownHangsBulletsAndDropsFences(t *testing.T) {
 
 func TestUserImagesShowAsPlaceholders(t *testing.T) {
 	msgs := []session.Message{{Kind: session.KindUser, Text: "look", Images: []session.Image{{MediaType: "image/png", Data: make([]byte, 2048)}}}}
-	lines := buildLines(msgs, session.Claude, display{}, 80)
+	lines := BuildLines(msgs, session.Claude, Display{}, 80)
 	var found bool
 	for _, l := range lines {
-		if l.kind == lineImage && strings.Contains(l.text, "image 1: png, 2 KB") {
+		if l.Kind == LineImage && strings.Contains(l.Text, "image 1: png, 2 KB") {
 			found = true
 		}
 	}
@@ -137,17 +137,17 @@ func TestUserImagesShowAsPlaceholders(t *testing.T) {
 
 func TestUserBlocksMarkPastesAndDropTags(t *testing.T) {
 	text := "\n\nlook at this\n<pasted_content id=\"8dce\">\nline one\nline two\n</pasted_content id=\"8dce\">\nthanks\n"
-	blocks := userBlocks(text)
+	blocks := UserBlocks(text)
 	if len(blocks) != 3 {
 		t.Fatalf("blocks = %+v", blocks)
 	}
-	if blocks[0].pasted || blocks[0].lines[0] != "look at this" {
+	if blocks[0].Pasted || blocks[0].Lines[0] != "look at this" {
 		t.Errorf("typed block = %+v", blocks[0])
 	}
-	if !blocks[1].pasted || len(blocks[1].lines) != 2 {
+	if !blocks[1].Pasted || len(blocks[1].Lines) != 2 {
 		t.Errorf("pasted block = %+v", blocks[1])
 	}
-	if blocks[2].pasted || blocks[2].lines[0] != "thanks" {
+	if blocks[2].Pasted || blocks[2].Lines[0] != "thanks" {
 		t.Errorf("trailing block = %+v", blocks[2])
 	}
 }
@@ -166,9 +166,9 @@ func TestCompactToolsReadAsAConversation(t *testing.T) {
 	}
 	var text []string
 	agentHeaders := 0
-	for _, l := range buildLines(msgs, session.Claude, display{tools: toolsCompact}, 80) {
-		text = append(text, l.text)
-		if l.kind == lineHeaderAgent {
+	for _, l := range BuildLines(msgs, session.Claude, Display{Tools: ToolsCompact}, 80) {
+		text = append(text, l.Text)
+		if l.Kind == LineHeaderAgent {
 			agentHeaders++
 		}
 	}
@@ -224,34 +224,34 @@ func groupedFixture() []session.Message {
 	}
 }
 
-func lineTexts(ls []line) string {
+func lineTexts(ls []Line) string {
 	var out []string
 	for _, l := range ls {
-		out = append(out, l.text)
+		out = append(out, l.Text)
 	}
 	return strings.Join(out, "\n")
 }
 
 func TestGroupedFoldsRunsAndOpensOnDemand(t *testing.T) {
 	msgs := groupedFixture()
-	d := display{tools: toolsGrouped, expanded: map[int]bool{}}
-	folded := lineTexts(buildLines(msgs, session.Claude, d, 80))
+	d := Display{Tools: ToolsGrouped, Expanded: map[int]bool{}}
+	folded := lineTexts(BuildLines(msgs, session.Claude, d, 80))
 	if !strings.Contains(folded, "> ran 2 shell commands, read 1 file, 1 failed") {
 		t.Fatalf("no summary line:\n%s", folded)
 	}
 	if strings.Contains(folded, "$ Bash") {
 		t.Errorf("calls should be folded:\n%s", folded)
 	}
-	d.expanded[1] = true
-	open := lineTexts(buildLines(msgs, session.Claude, d, 80))
+	d.Expanded[1] = true
+	open := lineTexts(BuildLines(msgs, session.Claude, d, 80))
 	if !strings.Contains(open, "$ Bash  ls") || !strings.Contains(open, "| boom") {
 		t.Errorf("opened group should list its calls:\n%s", open)
 	}
 }
 
 func TestSearchOpensTheGroupItMatches(t *testing.T) {
-	d := display{tools: toolsGrouped, expanded: map[int]bool{}, terms: []string{"needle"}}
-	got := lineTexts(buildLines(groupedFixture(), session.Claude, d, 80))
+	d := Display{Tools: ToolsGrouped, Expanded: map[int]bool{}, Terms: []string{"needle"}}
+	got := lineTexts(BuildLines(groupedFixture(), session.Claude, d, 80))
 	if !strings.Contains(got, "| needle in output") {
 		t.Errorf("a match inside a call should open its group and the call:\n%s", got)
 	}
@@ -297,7 +297,7 @@ func TestClickTogglesFoldableLine(t *testing.T) {
 	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
 	row := -1
 	for n, l := range v.lines {
-		if l.fold == foldGroup {
+		if l.Fold == FoldGroup {
 			row = n - v.top
 		}
 	}
@@ -310,9 +310,9 @@ func TestClickTogglesFoldableLine(t *testing.T) {
 
 func TestPromptsHaveNoGutter(t *testing.T) {
 	msgs := []session.Message{{Kind: session.KindUser, Text: "hello there"}}
-	for _, l := range buildLines(msgs, session.Claude, display{}, 80) {
-		if strings.HasPrefix(l.text, "|") {
-			t.Errorf("prompt line has a gutter: %q", l.text)
+	for _, l := range BuildLines(msgs, session.Claude, Display{}, 80) {
+		if strings.HasPrefix(l.Text, "|") {
+			t.Errorf("prompt line has a gutter: %q", l.Text)
 		}
 	}
 }
@@ -333,9 +333,9 @@ func TestEachImageIsItsOwnClickTarget(t *testing.T) {
 	img := session.Image{MediaType: "image/png", Data: make([]byte, 2048)}
 	msgs := []session.Message{{Kind: session.KindUser, Text: "two shots", Images: []session.Image{img, img, {MediaType: "image/png"}}}}
 	var args []int
-	for _, l := range buildLines(msgs, session.Claude, display{}, 80) {
-		if l.fold == foldImage {
-			args = append(args, l.arg)
+	for _, l := range BuildLines(msgs, session.Claude, Display{}, 80) {
+		if l.Fold == FoldImage {
+			args = append(args, l.Arg)
 		}
 	}
 	if len(args) != 2 || args[0] != 0 || args[1] != 1 {
@@ -345,7 +345,7 @@ func TestEachImageIsItsOwnClickTarget(t *testing.T) {
 
 func TestPaintMakesLinksClickableInTheTerminal(t *testing.T) {
 	text := "open https://example.com/a now"
-	out := paintLinks(text, nil, findLinks(text), -1, styleDim, nil, styleMatch)
+	out := paintLinks(text, nil, FindLinks(text), -1, styleDim, nil, styleMatch)
 	if !strings.Contains(out, ansi.SetHyperlink("https://example.com/a")) || !strings.Contains(out, ansi.ResetHyperlink()) {
 		t.Errorf("no OSC 8 hyperlink in %q", out)
 	}
@@ -362,10 +362,10 @@ func TestClickOnALinkOpensItButFoldsWinOnFoldLines(t *testing.T) {
 	v := newViewer(session.Info{Source: session.Claude}, msgs, 80)
 	promptRow, callRow := -1, -1
 	for n, l := range v.lines {
-		if strings.Contains(l.text, "localhost.invalid/x") {
+		if strings.Contains(l.Text, "localhost.invalid/x") {
 			promptRow = n
 		}
-		if l.fold == foldGroup {
+		if l.Fold == FoldGroup {
 			callRow = n
 		}
 	}

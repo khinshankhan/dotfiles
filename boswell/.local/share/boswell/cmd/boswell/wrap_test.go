@@ -53,8 +53,8 @@ func TestMarkdownStylesRunsThatCrossRows(t *testing.T) {
 	bold := 0
 	for _, l := range ls {
 		for _, sp := range l.spans {
-			if sp.attr == attrBold {
-				bold += sp.end - sp.start
+			if sp.Attr == AttrBold {
+				bold += sp.End - sp.Start
 			}
 		}
 		if strings.Contains(l.text, "*") {
