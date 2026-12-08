@@ -2,6 +2,7 @@ package session
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -99,5 +100,17 @@ func TestIndexAgyTitlesFromPromptOrCache(t *testing.T) {
 	meta := map[string]agyMeta{info.ID(): {Title: "List Files", CWD: "/work"}}
 	if err := indexAgy(path, &info, meta); err != nil || info.Title != "List Files" || info.CWD != "/work" {
 		t.Fatalf("info = %+v, err %v", info, err)
+	}
+}
+
+func TestReadingAgyLeavesNoSidecars(t *testing.T) {
+	path := agyFixture(t)
+	if _, err := parseAgy(path); err != nil {
+		t.Fatal(err)
+	}
+	for _, ext := range []string{"-wal", "-shm"} {
+		if _, err := os.Stat(path + ext); err == nil {
+			t.Errorf("reading created %s", path+ext)
+		}
 	}
 }

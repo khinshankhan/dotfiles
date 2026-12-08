@@ -122,7 +122,15 @@ func (m pbMsg) when(n protowire.Number) time.Time {
 // agyDB opens a conversation read-only. WAL is honored, so a conversation
 // being written right now still reads.
 func agyDB(path string) (*sql.DB, error) {
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
+	// Opening a WAL database creates -wal and -shm files beside it, which
+	// would litter a directory that is not ours. With no pending writes
+	// everything is in the main file, so read it as an immutable file and
+	// leave no trace; only a conversation being written needs WAL.
+	query := "mode=ro&_pragma=busy_timeout(2000)"
+	if st, err := os.Stat(path + "-wal"); err != nil || st.Size() == 0 {
+		query = "mode=ro&immutable=1"
+	}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: query}
 	return sql.Open("sqlite", u.String())
 }
 
@@ -270,12 +278,11 @@ func agyMetadata(root string) map[string]agyMeta {
 func indexAgy(path string, info *Info, meta map[string]agyMeta) error {
 	// The newest steps live in the -wal file until it is checkpointed, so
 	// the db's own mtime lags the real last write.
-	for _, ext := range []string{"-wal"} {
-		if st, err := os.Stat(path + ext); err == nil {
-			info.Size += st.Size()
-			if st.ModTime().After(info.Modified) {
-				info.Modified = st.ModTime()
-			}
+	// An empty -wal is just a sidecar a reader left behind.
+	if st, err := os.Stat(path + "-wal"); err == nil && st.Size() > 0 {
+		info.Size += st.Size()
+		if st.ModTime().After(info.Modified) {
+			info.Modified = st.ModTime()
 		}
 	}
 	steps, err := agySteps(path)
