@@ -42,7 +42,7 @@ func toSessionJSON(in session.Info, live session.Live, now time.Time) sessionJSO
 		Size:     in.Size,
 		State:    act.String(),
 		Open:     act.Open(),
-		Resume:   resumeCommand(in),
+		Resume:   in.ResumeCommand(),
 	}
 	if !in.Started.IsZero() {
 		out.Started = in.Started.UTC().Format(time.RFC3339)

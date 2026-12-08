@@ -257,7 +257,7 @@ func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // requestResume copies the resume command, then quits so main can print it
 // where the shell can run or paste it.
 func (m model) requestResume(info session.Info) (tea.Model, tea.Cmd) {
-	m.resume = resumeCommand(info)
+	m.resume = info.ResumeCommand()
 	return m, tea.Sequence(copyToClipboard(m.resume), tea.Quit)
 }
 
