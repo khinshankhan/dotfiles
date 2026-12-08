@@ -12,7 +12,7 @@ import (
 // ID is the identifier the agent itself uses for the session, the one its
 // resume command takes: the UUID in the file name for all three agents.
 func (i Info) ID() string {
-	base := strings.TrimSuffix(filepath.Base(i.Path), ".jsonl")
+	base := strings.TrimSuffix(filepath.Base(i.Path), i.Source.ext())
 	switch i.Source {
 	case Codex:
 		// rollout-<timestamp>-<uuid>

@@ -51,10 +51,14 @@ func Search(infos []Info, query string) []Hit {
 		wg.Go(func() {
 			buf := make([]byte, 0, 1<<20)
 			for i := range jobs {
-				ok, scratch := fileContainsAll(infos[i].Path, terms, buf)
-				buf = scratch
-				if !ok {
-					continue
+				// Antigravity's text is split between the db and its -wal
+				// file, so a raw scan would miss the newest steps.
+				if infos[i].Source != Agy {
+					ok, scratch := fileContainsAll(infos[i].Path, terms, buf)
+					buf = scratch
+					if !ok {
+						continue
+					}
 				}
 				msgs, err := Load(infos[i])
 				if err != nil {

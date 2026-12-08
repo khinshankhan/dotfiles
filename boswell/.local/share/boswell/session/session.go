@@ -1,4 +1,4 @@
-// Package session finds Claude Code, Codex and pi session logs on disk and
+// Package session finds Claude Code, Codex, pi and Antigravity sessions on disk and
 // reads them into one shared message shape.
 package session
 
@@ -22,6 +22,7 @@ const (
 	Claude Source = "claude"
 	Codex  Source = "codex"
 	Pi     Source = "pi"
+	Agy    Source = "agy"
 )
 
 // Kind is what a message is, which decides how it is shown.
@@ -73,10 +74,16 @@ type Info struct {
 	Started  time.Time
 	Modified time.Time
 	Size     int64
+
+	// skip marks a session with nothing worth listing.
+	skip bool
 }
 
 // Load reads every message of a session.
 func Load(info Info) ([]Message, error) {
+	if info.Source == Agy {
+		return parseAgy(info.Path)
+	}
 	f, err := os.Open(info.Path)
 	if err != nil {
 		return nil, err

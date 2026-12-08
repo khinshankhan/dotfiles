@@ -31,6 +31,7 @@ func DefaultRoots(home string) []Root {
 		pi = dir
 	}
 	return []Root{
+		{Source: Agy, Dir: agyRoot(home)},
 		{Source: Claude, Dir: filepath.Join(claude, "projects")},
 		{Source: Codex, Dir: filepath.Join(codex, "sessions")},
 		{Source: Pi, Dir: filepath.Join(pi, "sessions")},
@@ -58,7 +59,8 @@ func Discover(roots []Root) ([]Info, error) {
 				}
 				return nil
 			}
-			if !strings.HasSuffix(path, ".jsonl") {
+			// Antigravity's -wal and -shm files sit beside each .db.
+			if !strings.HasSuffix(path, root.Source.ext()) {
 				return nil
 			}
 			st, err := d.Info()
@@ -73,12 +75,18 @@ func Discover(roots []Root) ([]Info, error) {
 		}
 	}
 
+	meta := map[string]agyMeta{}
+	for _, root := range roots {
+		if root.Source == Agy {
+			meta = agyMetadata(root.Dir)
+		}
+	}
 	var wg sync.WaitGroup
 	jobs := make(chan int)
 	for range runtime.NumCPU() {
 		wg.Go(func() {
 			for i := range jobs {
-				index(&infos[i])
+				index(&infos[i], meta)
 			}
 		})
 	}
@@ -88,13 +96,20 @@ func Discover(roots []Root) ([]Info, error) {
 	close(jobs)
 	wg.Wait()
 
+	kept := infos[:0]
+	for _, in := range infos {
+		if !in.skip {
+			kept = append(kept, in)
+		}
+	}
+	infos = kept
 	SortByModified(infos)
 	return infos, nil
 }
 
 // index fills in what the list shows. A file that fails to read still
 // lists, titled by its name, so nothing silently disappears.
-func index(info *Info) {
+func index(info *Info, meta map[string]agyMeta) {
 	var err error
 	switch info.Source {
 	case Claude:
@@ -103,6 +118,8 @@ func index(info *Info) {
 		err = indexCodex(info.Path, info)
 	case Pi:
 		err = indexPi(info.Path, info)
+	case Agy:
+		err = indexAgy(info.Path, info, meta)
 	}
 	if info.Title == "" || err != nil {
 		info.Title = "(" + filepath.Base(info.Path) + ")"
@@ -110,4 +127,12 @@ func index(info *Info) {
 	if info.Started.IsZero() {
 		info.Started = info.Modified
 	}
+}
+
+// ext is the file extension a source's sessions use.
+func (s Source) ext() string {
+	if s == Agy {
+		return ".db"
+	}
+	return ".jsonl"
 }
