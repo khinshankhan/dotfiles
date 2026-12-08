@@ -112,3 +112,13 @@ make run          # build and launch (ARGS="ls" to pass arguments)
 make check        # gofmt, go vet, go test
 make cross        # prove the cgo-free build on linux and darwin
 ```
+
+The code is split by what it depends on:
+
+```
+cmd/boswell/   entry point: no arguments opens the browser, otherwise cli
+session/       find and read Claude Code, Codex, pi and Antigravity sessions
+render/        lay messages out as rows of text (markdown, wrapping, folds)
+tui/           the Bubble Tea browser and viewer
+cli/           ls, search and cat, with JSON output
+```
