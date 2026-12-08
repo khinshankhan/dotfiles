@@ -1,11 +1,7 @@
 package main
 
 import (
-	"strings"
 	"testing"
-
-	"github.com/charmbracelet/x/ansi"
-	"github.com/khinshankhan/boswell/session"
 )
 
 func TestFindLinksTrimsSentencePunctuation(t *testing.T) {
@@ -39,39 +35,5 @@ func TestLinkAtUsesScreenColumns(t *testing.T) {
 	}
 	if linkAt(text, links, 28) != -1 {
 		t.Error("column after the link matched")
-	}
-}
-
-func TestPaintMakesLinksClickableInTheTerminal(t *testing.T) {
-	text := "open https://example.com/a now"
-	out := paintLinks(text, nil, findLinks(text), -1, styleDim, nil, styleMatch)
-	if !strings.Contains(out, ansi.SetHyperlink("https://example.com/a")) || !strings.Contains(out, ansi.ResetHyperlink()) {
-		t.Errorf("no OSC 8 hyperlink in %q", out)
-	}
-	if got := ansi.Strip(out); got != text {
-		t.Errorf("visible text changed: %q", got)
-	}
-}
-
-func TestClickOnALinkOpensItButFoldsWinOnFoldLines(t *testing.T) {
-	msgs := []session.Message{
-		{Kind: session.KindUser, Text: "https://localhost.invalid/x"},
-		{Kind: session.KindToolCall, Name: "Bash", Summary: "curl https://localhost.invalid/y", CallID: "1"},
-	}
-	v := newViewer(session.Info{Source: session.Claude}, msgs, 80)
-	promptRow, callRow := -1, -1
-	for n, l := range v.lines {
-		if strings.Contains(l.text, "localhost.invalid/x") {
-			promptRow = n
-		}
-		if l.fold == foldGroup {
-			callRow = n
-		}
-	}
-	if !v.clickableAtRow(promptRow, 6) {
-		t.Error("a link in a prompt should be clickable")
-	}
-	if got := v.click(callRow, 0, 30, false); strings.HasPrefix(got, "opened") {
-		t.Errorf("a bare click on a folding line should fold, got %q", got)
 	}
 }

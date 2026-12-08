@@ -712,10 +712,3 @@ func paintLinks(text string, spans []span, links []linkSpan, hot int, base lipgl
 	}
 	return b.String()
 }
-
-func plural(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-	return fmt.Sprintf("%d %ss", n, noun)
-}

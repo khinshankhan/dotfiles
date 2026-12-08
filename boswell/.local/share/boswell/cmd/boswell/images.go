@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/sha1"
 	"encoding/hex"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -50,16 +49,4 @@ func imageExt(mediaType string) string {
 		return ".webp"
 	}
 	return ".png"
-}
-
-// imageLabel is the placeholder line shown where an image was attached.
-func imageLabel(n int, img session.Image) string {
-	kind := strings.TrimPrefix(img.MediaType, "image/")
-	if kind == "" {
-		kind = "image"
-	}
-	if len(img.Data) == 0 {
-		return fmt.Sprintf("[image %d: %s, not stored in the log]", n, kind)
-	}
-	return fmt.Sprintf("[image %d: %s, %d KB]  (click or e to open)", n, kind, (len(img.Data)+1023)/1024)
 }

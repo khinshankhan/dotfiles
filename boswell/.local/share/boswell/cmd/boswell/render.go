@@ -645,3 +645,22 @@ func pluralN(n int, noun string) string {
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
 }
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// imageLabel is the placeholder line shown where an image was attached.
+func imageLabel(n int, img session.Image) string {
+	kind := strings.TrimPrefix(img.MediaType, "image/")
+	if kind == "" {
+		kind = "image"
+	}
+	if len(img.Data) == 0 {
+		return fmt.Sprintf("[image %d: %s, not stored in the log]", n, kind)
+	}
+	return fmt.Sprintf("[image %d: %s, %d KB]  (click or e to open)", n, kind, (len(img.Data)+1023)/1024)
+}
