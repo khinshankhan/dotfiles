@@ -47,6 +47,8 @@ func sourceStyle(src session.Source) lipgloss.Style {
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("42"))
 	case session.Pi:
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("75"))
+	case session.Agy:
+		return lipgloss.NewStyle().Foreground(lipgloss.Color("141"))
 	}
 	return styleDim
 }

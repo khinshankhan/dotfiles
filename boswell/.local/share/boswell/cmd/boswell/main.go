@@ -1,4 +1,4 @@
-// Command boswell browses and searches old Claude Code, Codex and pi
+// Command boswell browses and searches old Claude Code, Codex, pi and Antigravity
 // sessions.
 //
 //	boswell                   open the interactive browser
@@ -20,7 +20,7 @@ import (
 	"github.com/khinshankhan/boswell/session"
 )
 
-const usage = `boswell browses and searches old Claude Code, Codex and pi sessions.
+const usage = `boswell browses and searches old Claude Code, Codex, pi and Antigravity sessions.
 
 usage:
   boswell                          open the interactive browser
@@ -32,7 +32,7 @@ usage:
                                    JSON messages; id may be a unique prefix
   boswell help                     show this help
 
-AGENT is claude, codex or pi. --json prints one JSON document to stdout.
+AGENT is claude, codex, pi or agy. --json prints one JSON document to stdout.
 `
 
 func main() {
@@ -90,7 +90,7 @@ func runList(home string, args []string, search bool) error {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	asJSON := fs.Bool("json", false, "print JSON instead of text")
 	limit := fs.Int("n", 0, "show at most this many sessions (0 for all)")
-	agent := fs.String("a", "", "only this agent: claude, codex or pi")
+	agent := fs.String("a", "", "only this agent: claude, codex, pi or agy")
 	fs.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -112,7 +112,7 @@ func runList(home string, args []string, search bool) error {
 			}
 		}
 		if len(kept) == 0 {
-			return fmt.Errorf("unknown agent %q: want claude, codex or pi", *agent)
+			return fmt.Errorf("unknown agent %q: want claude, codex, pi or agy", *agent)
 		}
 		roots = kept
 	}

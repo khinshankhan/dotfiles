@@ -34,11 +34,11 @@ func TestFilterMatchesEveryWordAcrossFields(t *testing.T) {
 func TestCycleSourceVisitsEveryAgentThenAll(t *testing.T) {
 	l := testList()
 	var seen []session.Source
-	for range 4 {
+	for range 5 {
 		l.cycleSource(1)
 		seen = append(seen, l.source)
 	}
-	want := []session.Source{session.Claude, session.Codex, session.Pi, ""}
+	want := []session.Source{session.Claude, session.Codex, session.Pi, session.Agy, ""}
 	for i := range want {
 		if seen[i] != want[i] {
 			t.Fatalf("cycle = %v, want %v", seen, want)

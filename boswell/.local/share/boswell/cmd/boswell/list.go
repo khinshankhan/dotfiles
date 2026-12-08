@@ -190,7 +190,7 @@ func (l listModel) selectedHit() *session.Hit {
 	return l.rows[l.cursor].hit
 }
 
-var sourceCycle = []session.Source{"", session.Claude, session.Codex, session.Pi}
+var sourceCycle = []session.Source{"", session.Claude, session.Codex, session.Pi, session.Agy}
 
 // cycleSource moves to the next (dir 1) or previous (dir -1) tab.
 func (l *listModel) cycleSource(dir int) {
@@ -343,6 +343,8 @@ func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) 
 		l.setSource(session.Codex)
 	case "4":
 		l.setSource(session.Pi)
+	case "5":
+		l.setSource(session.Agy)
 	case "esc":
 		if l.hits != nil || l.pending {
 			l.clearSearch()

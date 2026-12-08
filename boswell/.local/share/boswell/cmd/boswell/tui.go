@@ -348,5 +348,5 @@ func (m model) footer() string {
 	case inputSearch:
 		return "words must all appear  enter search  esc cancel"
 	}
-	return "j/k move  enter open  / filter  s search contents  o open only  tab/1-4 agent  i id  r resume  q quit"
+	return "j/k move  enter open  / filter  s search contents  o open only  tab/1-5 agent  i id  r resume  q quit"
 }

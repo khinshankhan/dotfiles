@@ -17,6 +17,8 @@ func resumeCommand(info session.Info) string {
 		cmd = "codex resume " + shellQuote(info.ID())
 	case session.Pi:
 		cmd = "pi --session " + shellQuote(info.Path)
+	case session.Agy:
+		cmd = "agy --conversation " + shellQuote(info.ID())
 	default:
 		return ""
 	}
