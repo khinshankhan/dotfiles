@@ -1,6 +1,9 @@
-package main
+// Package tui is the interactive session browser: a filterable list of
+// sessions and a transcript viewer, built on Bubble Tea.
+package tui
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -349,4 +352,22 @@ func (m model) footer() string {
 		return "words must all appear  enter search  esc cancel"
 	}
 	return "j/k move  enter open  / filter  s search contents  o open only  tab/1-5 agent  i id  r resume  q quit"
+}
+
+// Run opens the browser and returns when the person quits. If they asked
+// for a resume command it is printed to stdout, so a shell wrapper can run it.
+func Run(home string) error {
+	final, err := tea.NewProgram(newModel(home)).Run()
+	if err != nil {
+		return err
+	}
+	if fm, ok := final.(model); ok {
+		if fm.pointer == "pointer" {
+			fmt.Print(ansi.SetPointerShape("default"))
+		}
+		if fm.resume != "" {
+			fmt.Println(fm.resume)
+		}
+	}
+	return nil
 }

@@ -11,9 +11,8 @@ import (
 	"fmt"
 	"os"
 
-	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/khinshankhan/boswell/cli"
+	"github.com/khinshankhan/boswell/tui"
 )
 
 func main() {
@@ -29,23 +28,7 @@ func run(args []string) error {
 		return err
 	}
 	if len(args) == 0 {
-		return runTUI(home)
+		return tui.Run(home)
 	}
 	return cli.Run(home, args)
-}
-
-func runTUI(home string) error {
-	final, err := tea.NewProgram(newModel(home)).Run()
-	if err != nil {
-		return err
-	}
-	if fm, ok := final.(model); ok {
-		if fm.pointer == "pointer" {
-			fmt.Print(ansi.SetPointerShape("default"))
-		}
-		if fm.resume != "" {
-			fmt.Println(fm.resume)
-		}
-	}
-	return nil
 }
