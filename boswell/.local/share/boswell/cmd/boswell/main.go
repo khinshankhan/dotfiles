@@ -17,6 +17,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/khinshankhan/boswell/render"
 	"github.com/khinshankhan/boswell/session"
 )
 
@@ -200,7 +201,7 @@ func runCat(home string, args []string) error {
 			Messages []messageJSON `json:"messages"`
 		}{toSessionJSON(info, session.LiveSessions(home), time.Now()), toMessagesJSON(msgs)})
 	}
-	fmt.Print(PlainText(msgs, info.Source, Display{Tools: ToolsCompact}, 100))
+	fmt.Print(render.PlainText(msgs, info.Source, render.Display{Tools: render.ToolsCompact}, 100))
 	return nil
 }
 

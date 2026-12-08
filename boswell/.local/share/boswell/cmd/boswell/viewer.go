@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/khinshankhan/boswell/render"
 	"github.com/khinshankhan/boswell/session"
 )
 
@@ -16,8 +17,8 @@ type viewerModel struct {
 	info  session.Info
 	live  session.Activity
 	msgs  []session.Message
-	disp  Display
-	lines []Line
+	disp  render.Display
+	lines []render.Line
 	top   int
 	width int
 
@@ -41,7 +42,7 @@ type viewerModel struct {
 // focusRef names a foldable line: its kind and message index. msg is -1
 // when nothing is selected.
 type focusRef struct {
-	kind FoldKind
+	kind render.FoldKind
 	msg  int
 	arg  int
 }
@@ -50,7 +51,7 @@ var noFocus = focusRef{msg: -1}
 
 func newViewer(info session.Info, msgs []session.Message, width int) viewerModel {
 	v := viewerModel{info: info, msgs: msgs, width: width, focus: noFocus, hoverRow: -1,
-		disp: Display{Tools: ToolsGrouped, Expanded: map[int]bool{}, Calls: map[int]bool{}}}
+		disp: render.Display{Tools: render.ToolsGrouped, Expanded: map[int]bool{}, Calls: map[int]bool{}}}
 	v.rebuild(-1)
 	return v
 }
@@ -58,7 +59,7 @@ func newViewer(info session.Info, msgs []session.Message, width int) viewerModel
 // rebuild lays the transcript out again. anchor is the message to keep in
 // view (a toggle or resize changes line counts); -1 keeps the top line.
 func (v *viewerModel) rebuild(anchor int) {
-	v.lines = BuildLines(v.msgs, v.info.Source, v.disp, max(20, v.width))
+	v.lines = render.BuildLines(v.msgs, v.info.Source, v.disp, max(20, v.width))
 	if anchor >= 0 {
 		v.top = v.lineOfMessage(anchor)
 	}
@@ -73,7 +74,7 @@ func (v *viewerModel) findMatches() {
 		return
 	}
 	for n, l := range v.lines {
-		if l.Kind == LineBlank {
+		if l.Kind == render.LineBlank {
 			continue
 		}
 		lower := strings.ToLower(l.Text)
@@ -174,7 +175,7 @@ func (v *viewerModel) jumpUser(dir, height int) {
 	cur := v.messageAtTop()
 	for n := v.top + dir; n >= 0 && n < len(v.lines); n += dir {
 		l := v.lines[n]
-		if l.Kind == LineHeaderUser && l.Msg != cur {
+		if l.Kind == render.LineHeaderUser && l.Msg != cur {
 			v.top = n
 			v.clamp(height)
 			return
@@ -236,10 +237,10 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 		if i < 0 {
 			return "", nil, false
 		}
-		text := MessageText(v.msgs[i])
+		text := render.MessageText(v.msgs[i])
 		return fmt.Sprintf("copied message (%d chars)", len(text)), copyToClipboard(text), false
 	case "Y":
-		text := PlainText(v.msgs, v.info.Source, v.disp, 100)
+		text := render.PlainText(v.msgs, v.info.Source, v.disp, 100)
 		return fmt.Sprintf("copied transcript (%d chars)", len(text)), copyToClipboard(text), false
 	case "enter":
 		if v.focus.msg >= 0 {
@@ -269,7 +270,7 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 		v.jumpUser(-1, height)
 	case "t":
 		anchor := v.messageAtTop()
-		v.disp.Tools = (v.disp.Tools + 1) % ToolModes
+		v.disp.Tools = (v.disp.Tools + 1) % render.ToolModes
 		v.rebuild(anchor)
 		v.clamp(height)
 		return "tools: " + v.disp.Tools.String(), nil, false
@@ -314,7 +315,7 @@ func (v *viewerModel) selectFold(dir, height int) string {
 		}
 	}
 	for n := from + dir; n >= 0 && n < len(v.lines); n += dir {
-		if l := v.lines[n]; l.Fold != FoldNone {
+		if l := v.lines[n]; l.Fold != render.FoldNone {
 			v.focus = focusRef{l.Fold, l.Msg, l.Arg}
 			if n < v.top || n >= v.top+height {
 				v.top = n - height/3
@@ -348,7 +349,7 @@ func (v *viewerModel) openLine(n, height int) string {
 	l := v.lines[n]
 	row := n - v.top
 	switch l.Fold {
-	case FoldImage:
+	case render.FoldImage:
 		v.focus = focusRef{l.Fold, l.Msg, l.Arg}
 		imgs := v.msgs[l.Msg].Images
 		if l.Arg >= len(imgs) {
@@ -358,9 +359,9 @@ func (v *viewerModel) openLine(n, height int) string {
 			return "could not open image: " + err.Error()
 		}
 		return fmt.Sprintf("opened image %d", l.Arg+1)
-	case FoldGroup:
+	case render.FoldGroup:
 		v.disp.Expanded[l.Msg] = !v.disp.Expanded[l.Msg]
-	case FoldCall:
+	case render.FoldCall:
 		v.disp.Calls[l.Msg] = !v.disp.Calls[l.Msg]
 	default:
 		return ""
@@ -385,14 +386,14 @@ func (v *viewerModel) click(row, col, height int, modified bool) string {
 		return ""
 	}
 	l := v.lines[n]
-	links := FindLinks(l.Text)
-	if k := LinkAt(l.Text, links, col); k >= 0 && (l.Fold == FoldNone || modified) {
+	links := render.FindLinks(l.Text)
+	if k := render.LinkAt(l.Text, links, col); k >= 0 && (l.Fold == render.FoldNone || modified) {
 		if err := openURL(links[k].Url); err != nil {
 			return "could not open link: " + err.Error()
 		}
 		return "opened " + links[k].Url
 	}
-	if l.Fold == FoldNone {
+	if l.Fold == render.FoldNone {
 		return ""
 	}
 	return v.openLine(n, height)
@@ -421,7 +422,7 @@ func (v viewerModel) clickableAtRow(n, col int) bool {
 		return false
 	}
 	l := v.lines[n]
-	return l.Fold != FoldNone || LinkAt(l.Text, FindLinks(l.Text), col) >= 0
+	return l.Fold != render.FoldNone || render.LinkAt(l.Text, render.FindLinks(l.Text), col) >= 0
 }
 
 // updateSearchInput edits the search as you type, jumping to the first
@@ -481,14 +482,14 @@ func (v viewerModel) viewLines(height int) []string {
 
 func (v viewerModel) styleLine(n int) string {
 	l := v.lines[n]
-	if l.Kind == LineBlank {
+	if l.Kind == render.LineBlank {
 		return ""
 	}
-	if l.Fold != FoldNone && (n == v.top+v.hoverRow && v.hoverRow >= 0 ||
+	if l.Fold != render.FoldNone && (n == v.top+v.hoverRow && v.hoverRow >= 0 ||
 		v.focus.kind == l.Fold && v.focus.msg == l.Msg && v.focus.arg == l.Arg) {
 		return styleFocus.Render(l.Text)
 	}
-	if l.Kind == LineHeaderUser {
+	if l.Kind == render.LineHeaderUser {
 		name, rest, _ := strings.Cut(l.Text, "  ")
 		return styleUser.Render(name) + styleDim.Render("  "+rest)
 	}
@@ -497,47 +498,47 @@ func (v viewerModel) styleLine(n int) string {
 		hi = styleMatchCur
 	}
 	base := v.baseStyle(l)
-	links := FindLinks(l.Text)
+	links := render.FindLinks(l.Text)
 	hot := -1
 	if len(links) > 0 && v.hoverRow >= 0 && n == v.top+v.hoverRow {
-		hot = LinkAt(l.Text, links, v.hoverCol)
+		hot = render.LinkAt(l.Text, links, v.hoverCol)
 	}
 	return paintLinks(l.Text, l.Spans, links, hot, base, v.terms, hi)
 }
 
-func (v viewerModel) baseStyle(l Line) lipgloss.Style {
+func (v viewerModel) baseStyle(l render.Line) lipgloss.Style {
 	switch l.Kind {
-	case LineHeaderUser:
+	case render.LineHeaderUser:
 		return styleUser
-	case LineHeaderAgent:
+	case render.LineHeaderAgent:
 		return sourceStyle(v.info.Source).Bold(true)
-	case LineHeaderOther:
+	case render.LineHeaderOther:
 		return styleDim.Bold(true)
-	case LineThinking:
+	case render.LineThinking:
 		return styleThinking
-	case LineToolCall:
+	case render.LineToolCall:
 		return styleTool
-	case LineToolOut:
+	case render.LineToolOut:
 		return styleToolOut
-	case LineToolErr:
+	case render.LineToolErr:
 		return styleError
-	case LineMeta:
+	case render.LineMeta:
 		return styleMeta
-	case LineFold:
+	case render.LineFold:
 		return styleFold
-	case LineGroup:
+	case render.LineGroup:
 		return styleGroup
-	case LineGroupErr:
+	case render.LineGroupErr:
 		return styleGroupErr
-	case LineRule:
+	case render.LineRule:
 		return styleRule
-	case LineCode:
+	case render.LineCode:
 		return styleCode
-	case LinePasted:
+	case render.LinePasted:
 		return styleDim
-	case LinePasteHead:
+	case render.LinePasteHead:
 		return styleDim.Italic(true)
-	case LineImage:
+	case render.LineImage:
 		return styleAccent
 	}
 	return lipgloss.NewStyle()
@@ -553,7 +554,7 @@ func (v viewerModel) currentPrompt() string {
 	at := v.messageAtTop()
 	for i := min(at, len(v.msgs)-1); i >= 0; i-- {
 		if v.msgs[i].Kind == session.KindUser {
-			for _, b := range UserBlocks(v.msgs[i].Text) {
+			for _, b := range render.UserBlocks(v.msgs[i].Text) {
 				if !b.Pasted && len(b.Lines) > 0 {
 					return strings.Join(strings.Fields(b.Lines[0]), " ")
 				}
@@ -637,7 +638,7 @@ func highlight(text string, terms []string, base, hi lipgloss.Style) string {
 
 // paint styles text with base, adds bold and code styling from spans, and
 // shows every case-insensitive occurrence of a term in hi.
-func paint(text string, spans []Span, base lipgloss.Style, terms []string, hi lipgloss.Style) string {
+func paint(text string, spans []render.Span, base lipgloss.Style, terms []string, hi lipgloss.Style) string {
 	return paintLinks(text, spans, nil, -1, base, terms, hi)
 }
 
@@ -645,12 +646,12 @@ func paint(text string, spans []Span, base lipgloss.Style, terms []string, hi li
 // in an OSC 8 hyperlink, so terminals that support it underline it under
 // the mouse and open it on cmd-click. hot is the index of the link under
 // the mouse, drawn underlined, or -1.
-func paintLinks(text string, spans []Span, links []LinkSpan, hot int, base lipgloss.Style, terms []string, hi lipgloss.Style) string {
+func paintLinks(text string, spans []render.Span, links []render.LinkSpan, hot int, base lipgloss.Style, terms []string, hi lipgloss.Style) string {
 	if len(spans) == 0 && len(terms) == 0 && len(links) == 0 {
 		return base.Render(text)
 	}
-	const marked Attr = 1 << 7
-	attrs := make([]Attr, len(text))
+	const marked render.Attr = 1 << 7
+	attrs := make([]render.Attr, len(text))
 	linkOf := make([]int, len(text)) // 1 + index into links, 0 for none
 	for _, sp := range spans {
 		for k := sp.Start; k < sp.End && k < len(attrs); k++ {
@@ -659,9 +660,9 @@ func paintLinks(text string, spans []Span, links []LinkSpan, hot int, base lipgl
 	}
 	for n, l := range links {
 		for k := l.Start; k < l.End && k < len(attrs); k++ {
-			attrs[k] |= AttrLink
+			attrs[k] |= render.AttrLink
 			if n == hot {
-				attrs[k] |= AttrHot
+				attrs[k] |= render.AttrHot
 			}
 			linkOf[k] = n + 1
 		}
@@ -694,13 +695,13 @@ func paintLinks(text string, spans []Span, links []LinkSpan, hot int, base lipgl
 		switch a := attrs[start]; {
 		case a&marked != 0:
 			style = hi
-		case a&AttrHot != 0:
+		case a&render.AttrHot != 0:
 			style = styleLinkHot
-		case a&AttrLink != 0:
+		case a&render.AttrLink != 0:
 			style = styleLink
-		case a&AttrCode != 0:
+		case a&render.AttrCode != 0:
 			style = styleCodeInline
-		case a&AttrBold != 0:
+		case a&render.AttrBold != 0:
 			style = base.Bold(true)
 		}
 		seg := style.Render(text[start:end])
