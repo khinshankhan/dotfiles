@@ -18,9 +18,6 @@
 # defaults are for other people
 cask_args require_sha: true                    # only apps that show a checksum
 
-# taps, third-party suppliers of dubious repute
-tap "ozeias/postgresql", trusted: true         # postgis lives in a side alley
-
 # bootstrap, chickens brawling with eggs
 brew 'git'                                     # how this repo got here in the first place
 brew "stow"                                    # how this repo got everywhere else
@@ -32,11 +29,11 @@ brew "docker-buildx"                           # the build, now with extra x
 brew "docker-compose"                          # yaml that summons whole stacks
 brew "docker-credential-helper"                # remembers passwords so you don't have to
 
-
 # databases
 brew "redis",                                  # a hash map that bought its own server
   restart_service: :changed
-brew "ozeias/postgresql/postgis@16"            # teaching postgres where things are
+brew "postgresql@15",                          # matches prod (Aurora 15), room for as many databases as you like
+  restart_service: :changed
 cask "tableplus"                               # all of the above, now with a mouse
 
 # runtimes / toolchains
