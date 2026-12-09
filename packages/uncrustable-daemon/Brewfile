@@ -20,14 +20,10 @@ cask_args require_sha: true                    # only apps that show a checksum
 
 # taps, third-party suppliers of dubious repute
 tap "ozeias/postgresql", trusted: true         # postgis lives in a side alley
-tap "railwaycat/emacsmacport", trusted: true   # the one working Emacs port
 
 # bootstrap, chickens brawling with eggs
 brew 'git'                                     # how this repo got here in the first place
 brew "stow"                                    # how this repo got everywhere else
-
-# editors / os
-brew "railwaycat/emacsmacport/emacs-mac@29"    # a great OS with a decent text editor
 
 # containers, aka shipping your machine to prod
 brew "colima"                                  # docker desktop, minus the desktop (and the EULA)

@@ -32,25 +32,6 @@ PROJECTS_DIR="$HOME/den/khinshankhan"
 BIN_DIR="$HOME/.local/bin"
 [ -d "$BIN_DIR" ] || mkdir -p "$BIN_DIR"
 
-# emacs-mac: formula builds Emacs.app into the Cellar, but Spotlight/Launchpad
-# only index /Applications and ~/Applications -- neither formula nor `brew
-# bundle` puts it there. Symlink it into ~/Applications so it actually shows up.
-EMACS_APP="$(brew --prefix emacs-mac@29 2>/dev/null)/Emacs.app"
-EMACS_LINK="$HOME/Applications/Emacs.app"
-if ! have brew; then
-    skip "emacs-mac: brew missing, nothing to link"
-elif [ -d "$EMACS_APP" ]; then
-    if [ -L "$EMACS_LINK" ] && [ "$(readlink "$EMACS_LINK")" = "$EMACS_APP" ]; then
-        skip "emacs-mac: ~/Applications/Emacs.app already linked"
-    else
-        log "emacs-mac: linking Emacs.app into ~/Applications"
-        mkdir -p "$HOME/Applications"
-        ln -sf "$EMACS_APP" "$EMACS_LINK"
-    fi
-else
-    skip "emacs-mac: not installed, nothing to link"
-fi
-
 # yui: our own CLI, built from source and linked onto PATH
 # Go project; `make build` drops binaries in bin/, which is gitignored -- so a
 # fresh clone has nothing to link until we build. Only yui goes on PATH; the
