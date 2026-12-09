@@ -42,6 +42,7 @@
     in {
       homeConfigurations = {
         "watchog" = mkHome ./hosts/watchog;
+        "uncrustable-daemon" = mkHome ./hosts/uncrustable-daemon;
         "gengar" = mkHome ./hosts/gengar;
         "maushold" = mkHome ./hosts/maushold;
         "mimikyu" = mkHome ./hosts/mimikyu;
