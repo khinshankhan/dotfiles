@@ -58,7 +58,9 @@ brew "ffmpeg"                                  # converts anything into anything
 brew "libtiff"                                 # the image format that refuses to retire
 
 # networking
-brew "tailscale"                               # wireguard, minus the config file
+cask_args require_sha: false do
+  cask "tailscale-app"                         # wireguard, minus the config file, plus a menu bar
+end
 brew "frpc"                                    # ngrok, if you brought your own server
 
 # browsers
