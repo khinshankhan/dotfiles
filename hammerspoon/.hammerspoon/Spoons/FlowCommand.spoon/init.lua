@@ -81,6 +81,12 @@ obj.clearStrategies = {
 --- Seconds between stats of the database files.
 obj.watchInterval = 1.0
 
+--- FlowCommand.path (string)
+--- PATH prefix for launched commands, in shell syntax. Hammerspoon's own
+--- PATH is bare, and asking hs.execute for the user's environment starts an
+--- interactive login shell, which loads the whole zshrc (about 3s per command).
+obj.path = '$HOME/.local/bin:$HOME/.nix-profile/bin:/opt/homebrew/bin:/usr/local/bin'
+
 --- FlowCommand.settleDelay (number)
 --- Quiet period before reading. Wispr rewrites the row as it moves
 --- from raw_transcript to formatted.
@@ -236,11 +242,13 @@ function obj:_run(script, label)
     self.logger:e(label .. ": could not write script")
     return false
   end
-  fh:write("#!/bin/zsh\n" .. script .. "\n")
+  fh:write("#!/bin/zsh\nexport PATH=\"" .. self.path .. ":$PATH\"\n" ..
+    script .. "\n")
   fh:close()
 
+  -- No with_user_env: see FlowCommand.path.
   local out, ok = hs.execute(
-    string.format("/bin/zsh %s 2>&1", self:_shellQuote(path)), true)
+    string.format("/bin/zsh %s 2>&1", self:_shellQuote(path)))
   os.remove(path)
 
   if not ok then
