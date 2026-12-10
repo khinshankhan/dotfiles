@@ -39,6 +39,7 @@ c() {
     return 1
 }
 alias cc='claude --dangerously-skip-permissions'
+alias aa='agy --dangerously-skip-permissions'
 
 # agents by role, not by tool. AGENT picks which CLI fills the role: claude
 # (default), codex, or agy. Set it per shell (export AGENT=agy) or per call (AGENT=agy co).
@@ -72,7 +73,7 @@ _agent() {
 # agy has no flag for an extra system prompt, so cr regenerates the coordinator
 # as an agy custom agent from roundhouse's coordinator.md on every run. That
 # file stays the only copy to edit; the worker it dispatches to lives in the
-# gemini package (roundhouse-worker.md).
+# agy package (roundhouse-worker.md).
 _agy_coordinator() {
     local name="$1"
     local src=~/den/khinshankhan/roundhouse/lane.0/coordinator.md
