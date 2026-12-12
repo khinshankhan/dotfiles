@@ -21,13 +21,13 @@ tlaunch() (
   tmux_bin="$(type -P tmux)"
   tmux has-session -t "=$workspace" 2>/dev/null ||
     tmux new-session -d -s "$workspace" -n "$keeper" -c "$dir"
-  window_args=(new-window -t "=$workspace:" -c "$dir")
+  window_args=(new-window -P -F '#{pane_id}@#{socket_path}' -t "=$workspace:" -c "$dir")
   if [ -n "$label" ]; then window_args+=(-n "$label"); fi
   if [ "$attach" = none ]; then window_args+=(-d); fi
   # Multiple command arguments make tmux use argv directly. The login shell
   # then forwards them with "$@", preserving spaces, quotes, and newlines.
-  tmux "${window_args[@]}" \
-    "$launch_shell" -lc 'exec "$@"' muxloc "$command_bin" ${command_args[@]+"${command_args[@]}"}
+  pane_id="$(tmux "${window_args[@]}" \
+    "$launch_shell" -lc 'exec "$@"' muxloc "$command_bin" ${command_args[@]+"${command_args[@]}"})"
   terminal_command="exec $(quote "$tmux_bin") attach-session -t $(quote "=$workspace")"
   case "$attach" in
     switch)
@@ -40,6 +40,7 @@ tlaunch() (
       ;;
     window) open_terminal "$terminal_command" ;;
   esac
+  printf 'tmux:%s\n' "$pane_id"
 )
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then tlaunch "$@"; fi

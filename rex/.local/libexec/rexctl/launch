@@ -57,3 +57,4 @@ case "$attach" in
     /usr/bin/open -a Rex
     ;;
 esac
+printf 'rex:%s\n' "$block"

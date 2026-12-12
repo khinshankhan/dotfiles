@@ -64,6 +64,7 @@ else
   if [ -n "$label" ]; then tab_args+=(--label "$label"); fi
   tab_json="$(herdr "${tab_args[@]}")"
 fi
+pane_id="$(printf '%s' "$tab_json" | jq -er '.result.root_pane.pane_id')"
 deadline=$((SECONDS + 10))
 until [ -f "$launch_dir/started" ]; do
   [ "$SECONDS" -lt "$deadline" ] ||
@@ -74,3 +75,4 @@ case "$attach" in
   switch) focus_terminal ;;
   window) if ! "$opened"; then open_terminal "$terminal_command"; fi ;;
 esac
+printf 'herdr:%s\n' "$pane_id"

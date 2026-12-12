@@ -18,6 +18,9 @@
 #   --keeper NAME        tmux idle window (default: session name)
 #   -h, --help, help     this text
 #
+# On success the new pane's id is printed (eg tmux:%12@/tmp/tmux-501/default),
+# the form muxloc id prints, so muxloc capture, send and focus take it as is.
+#
 # Arguments after -- are passed unchanged, never interpreted as shell code.
 # For shell syntax, explicitly launch a shell, eg --command sh -- -c '...'.
 # Terminal activation uses Ghostty on macOS; use --attach none on other
