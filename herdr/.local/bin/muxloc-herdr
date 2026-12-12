@@ -60,11 +60,8 @@ fi
 
 if [ "${1:-}" = capture ]; then
   [ -n "${2:-}" ] && have herdr || exit 1
-  # Plain text unless herdr wraps it in its JSON envelope.
-  out="$(herdr pane read "$2" --source recent ${3:+--lines "$3"} 2>/dev/null)" || exit 1
-  printf '%s' "$out" | jq -er '.result.read.text // .result.text' 2>/dev/null \
-    || printf '%s\n' "$out"
-  exit 0
+  herdr pane read "$2" --source recent ${3:+--lines "$3"} 2>/dev/null
+  exit
 fi
 
 if [ "${1:-}" = send ]; then
