@@ -31,6 +31,7 @@
 #                  session:tab, tab-separated. Works anywhere
 #   ls             list every terminal block in every session as id, then
 #                  session:tab, tab-separated. Works anywhere
+#   close <id>     close that block. Works anywhere
 #   focus <id>     jump to that block; works outside Rex too. Always updates
 #                  the server; also switches the app to it when Rex.app's
 #                  Remote Control allows client actions
@@ -71,12 +72,12 @@ if [ "${1:-}" = ls ]; then
   exit 0
 fi
 
-# focus, capture and send need no pane of our own: they run from anywhere, eg a
+# focus, capture, send and close need no pane of our own: they run from anywhere, eg a
 # notification click or a coordinator driving a worker. Rex only resolves a
 # block inside the session it is told about (the current one by default), so
 # find the block's session first.
 case "${1:-}" in
-  focus | capture | send)
+  focus | capture | send | close)
     action="$1"
     shift
     submit=(--submit)
@@ -95,6 +96,10 @@ case "${1:-}" in
     done
     [ -n "$block_session" ] || exit 1
     case "$action" in
+      close)
+        rex block close -s "$block_session" "$target" >/dev/null 2>&1
+        exit
+        ;;
       capture)
         out="$(rex capture -s "$block_session" -b "$target" --trim 2>/dev/null)" || exit 1
         if [ -n "${2:-}" ]; then

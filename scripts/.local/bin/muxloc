@@ -30,6 +30,8 @@
 #                  prompt runs; -n types it without Enter. Works from anywhere
 #   launch         run a command in a new tab/window; see muxloc launch --help
 #
+#   close <id>     close that pane; a tab or window whose last pane it was goes
+#                  with it. Works from anywhere
 #   ls [mux]       list every pane in the running multiplexers (or just mux),
 #                  one per line: id, then session:window, tab-separated. The
 #                  ids work with focus, capture and send. Exits 1 when none
@@ -86,11 +88,11 @@ backends() {
 
 get() { "muxloc-$mux" "$@" 2>/dev/null; }
 
-# focus, capture and send act on a pane named by id and run from anywhere, so
+# focus, capture, send and close act on a pane named by id and run from anywhere, so
 # they can't detect a backend from the environment; the id names its
 # multiplexer instead ("<mux>:<backend id>").
 case "${1:-}" in
-  focus | capture | send)
+  focus | capture | send | close)
     action="$1"
     shift
     flags=()
