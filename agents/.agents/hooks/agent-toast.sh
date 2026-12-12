@@ -6,9 +6,9 @@
 #               something (read by claude-last-reply, which works on any text)
 #   is done     the reply's opening sentence
 #   is waiting  what it's blocked on, eg a permission prompt
-# <where> comes from `muxloc where` (herdr workspace:tab or tmux
-# session:window, plus .pane when split) and is dropped when muxloc isn't
-# around.
+# <where> comes from `muxloc where` (session:tab or session:window, plus .pane
+# when split; any multiplexer muxloc has a backend for, eg rex, herdr or tmux)
+# and is dropped when muxloc isn't around.
 #
 # The banner itself is drawn by `toastie` (see toastie --help for delivery and
 # Focus-mode notes). On Linux the banner is tagged with the agent as its app
