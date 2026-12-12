@@ -31,7 +31,8 @@
 #                  session:tab, tab-separated. Works anywhere
 #   ls             list every terminal block in every session as id, then
 #                  session:tab, tab-separated. Works anywhere
-#   close <id>     close that block. Works anywhere
+#   close <id>     close that block, and its session if it was the last one.
+#                  Works anywhere
 #   focus <id>     jump to that block; works outside Rex too. Always updates
 #                  the server; also switches the app to it when Rex.app's
 #                  Remote Control allows client actions
@@ -97,8 +98,13 @@ case "${1:-}" in
     [ -n "$block_session" ] || exit 1
     case "$action" in
       close)
-        rex block close -s "$block_session" "$target" >/dev/null 2>&1
-        exit
+        rex block close -s "$block_session" "$target" >/dev/null 2>&1 || exit 1
+        # Rex keeps a session whose last block closed, empty; tmux and herdr
+        # drop theirs, so match them.
+        left="$(rex window ls -s "$block_session" --json 2>/dev/null \
+          | jq '[.windows[].layers[].blocks[]] | length')"
+        [ "$left" = 0 ] && rex session kill "$block_session" >/dev/null 2>&1
+        exit 0
         ;;
       capture)
         out="$(rex capture -s "$block_session" -b "$target" --trim 2>/dev/null)" || exit 1
