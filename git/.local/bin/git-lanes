@@ -343,6 +343,10 @@ cmd_new() {
     mkdir -p "$path/$(dirname "$f")"
     cp -R -n "$lane0/$f" "$path/$f"
   done
+  # direnv ignores a copied .envrc until it is allowed; it came from lane 0.
+  if [[ -f "$path/.envrc" ]] && command -v direnv >/dev/null 2>&1; then
+    direnv allow "$path" >/dev/null 2>&1 || true
+  fi
   local rel
   for f in "${links[@]}"; do
     a="${f%% *}"; b="${f#* }"
