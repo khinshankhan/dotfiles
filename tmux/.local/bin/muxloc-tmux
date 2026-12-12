@@ -25,6 +25,10 @@
 #   send [-n] <id> <text>
 #                  paste text into that pane and press Enter (-n: no Enter).
 #                  Works outside tmux too
+#   ls             list every pane on the default server as id, then
+#                  session:window, tab-separated. Works outside tmux too
+#   ls             list every pane on the default server as id, then
+#                  session:window, tab-separated. Works outside tmux too
 #   focus <id>     switch to that pane; works outside tmux too
 
 # Executable only: sourcing would leak its functions/variables into your
@@ -51,6 +55,12 @@ if [ "${1:-}" = focus ]; then
   [ -n "$target" ] && [ -n "$socket" ] && [ "$socket" != "${2:-}" ] && have tmux || exit 1
   tmux -S "$socket" switch-client -t "$target" 2>/dev/null
   tmux -S "$socket" select-window -t "$target" \; select-pane -t "$target"
+  exit
+fi
+
+if [ "${1:-}" = ls ]; then
+  have tmux || exit 1
+  tmux list-panes -a -F '#{pane_id}@#{socket_path}'$'\t''#{session_name}:#{window_name}' 2>/dev/null
   exit
 fi
 

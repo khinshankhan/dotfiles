@@ -27,6 +27,10 @@
 #   send [-n] <id> <text>
 #                  type text into that block and press Enter (-n: no Enter).
 #                  Works anywhere
+#   ls             list every terminal block in every session as id, then
+#                  session:tab, tab-separated. Works anywhere
+#   ls             list every terminal block in every session as id, then
+#                  session:tab, tab-separated. Works anywhere
 #   focus <id>     jump to that block; works outside Rex too. Always updates
 #                  the server; also switches the app to it when Rex.app's
 #                  Remote Control allows client actions
@@ -49,6 +53,17 @@ block="${REX_BLOCK:-}"
 active() {
   [ -n "$block" ] && have rex && have jq
 }
+
+if [ "${1:-}" = ls ]; then
+  have rex && have jq || exit 1
+  for candidate in $(rex ls --json 2>/dev/null | jq -r '.sessions[].session_id'); do
+    rex window ls -s "$candidate" --json 2>/dev/null | jq -r '
+      .label as $s | .windows[] | .label as $w | .layers[].blocks[]
+      | select(.flavor | test("terminal"))
+      | "\(.block_id)\t\($s):\($w)"'
+  done
+  exit 0
+fi
 
 # focus, capture and send need no pane of our own: they run from anywhere, eg a
 # notification click or a coordinator driving a worker. Rex only resolves a

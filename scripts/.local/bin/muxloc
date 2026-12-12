@@ -30,6 +30,11 @@
 #                  prompt runs; -n types it without Enter. Works from anywhere
 #   launch         run a command in a new tab/window; see muxloc launch --help
 #
+#   ls [mux]       list every pane in the running multiplexers (or just mux),
+#                  one per line: id, then session:window, tab-separated. The
+#                  ids work with focus, capture and send. Exits 1 when none
+#                  is running
+#
 #   help           this text (also -h, --help)
 #
 # Backends are muxloc-<mux> scripts on PATH (muxloc-herdr, muxloc-tmux, ...),
@@ -99,6 +104,20 @@ case "${1:-}" in
     exec "muxloc-$m" "$action" ${flags[@]+"${flags[@]}"} "${id#*:}" "$@"
     ;;
 esac
+
+# ls asks each running multiplexer, so it needs no active pane either.
+if [ "${1:-}" = ls ]; then
+  found=""
+  for m in ${2:-$(backends)}; do
+    have "muxloc-$m" || continue
+    rows="$("muxloc-$m" ls 2>/dev/null)" || continue
+    [ -n "$rows" ] || continue
+    printf '%s\n' "$rows" | sed "s/^/$m:/"
+    found=1
+  done
+  [ -n "$found" ]
+  exit
+fi
 
 # session:window, plus .pane when the tab/window is split.
 where() {

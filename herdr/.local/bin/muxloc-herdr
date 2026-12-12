@@ -25,6 +25,8 @@
 #   send [-n] <id> <text>
 #                  type text into that pane and press Enter (-n: no Enter).
 #                  Works outside herdr too
+#   ls             list every pane as id, then workspace:tab, tab-separated.
+#                  Works outside herdr too
 #   focus <id>     jump to that pane; works outside herdr too
 
 # Executable only: sourcing would leak its functions/variables into your
@@ -55,6 +57,18 @@ if [ "${1:-}" = focus ]; then
     | jq -r '.result.pane | "\(.workspace_id) \(.tab_id)"')
   [ -n "${tab:-}" ] && [ "$tab" != null ] || exit 1
   herdr workspace focus "$ws" >/dev/null && herdr tab focus "$tab" >/dev/null
+  exit
+fi
+
+if [ "${1:-}" = ls ]; then
+  have herdr && have jq || exit 1
+  workspaces="$(herdr workspace list 2>/dev/null)" || exit 1
+  tabs="$(herdr tab list 2>/dev/null)" || exit 1
+  herdr pane list 2>/dev/null | jq -r --argjson w "$workspaces" --argjson t "$tabs" '
+    ($w.result.workspaces | map({key: .workspace_id, value: .label}) | from_entries) as $ws
+    | ($t.result.tabs | map({key: .tab_id, value: .label}) | from_entries) as $tb
+    | .result.panes[]
+    | "\(.pane_id)\t\($ws[.workspace_id] // .workspace_id):\($tb[.tab_id] // .tab_id)"'
   exit
 fi
 
