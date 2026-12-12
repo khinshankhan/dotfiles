@@ -21,6 +21,9 @@
 # Actions:
 #   rename <name>  set the tab label
 #   reset-name     restore Rex's default tab label ("Window <id suffix>")
+#   capture <id> [lines]
+#                  print that block's screen and scrollback; with lines, only
+#                  the last N. Works anywhere
 #   focus <id>     jump to that block; works outside Rex too. Always updates
 #                  the server; also switches the app to it when Rex.app's
 #                  Remote Control allows client actions
@@ -44,29 +47,46 @@ active() {
   [ -n "$block" ] && have rex && have jq
 }
 
-# focus needs no pane of our own: it runs from anywhere, eg a notification
-# click. Rex only resolves a block inside the session it is told about (the
-# current one by default), so find the block's session first.
-if [ "${1:-}" = focus ]; then
-  [ -n "${2:-}" ] && have rex && have jq || exit 1
-  block_session=""
-  for candidate in $(rex ls --json 2>/dev/null | jq -r '.sessions[].session_id'); do
-    if rex block inspect -s "$candidate" "$2" --json >/dev/null 2>&1; then
-      block_session="$candidate"
-      break
-    fi
-  done
-  [ -n "$block_session" ] || exit 1
-  rex block focus -s "$block_session" "$2" >/dev/null 2>&1 || exit 1
-  # Showing the session is a client action; it needs Remote Control, so a
-  # refusal is not a failure of the focus itself.
-  window="$(rex block inspect -s "$block_session" "$2" --json 2>/dev/null \
-    | jq -r '.block.window_id // empty')"
-  rex do session.select "session_id=$block_session" ${window:+"window_id=$window"} \
-    >/dev/null 2>&1 \
-    || echo "muxloc-rex: focused the block, but showing its session needs Remote Control in Rex.app (Settings > General)" >&2
-  exit 0
-fi
+# focus and capture need no pane of our own: they run from anywhere, eg a
+# notification click or a coordinator driving a worker. Rex only resolves a
+# block inside the session it is told about (the current one by default), so
+# find the block's session first.
+case "${1:-}" in
+  focus | capture)
+    action="$1"
+    shift
+    [ -n "${1:-}" ] && have rex && have jq || exit 1
+    target="$1"
+    block_session=""
+    for candidate in $(rex ls --json 2>/dev/null | jq -r '.sessions[].session_id'); do
+      if rex block inspect -s "$candidate" "$target" --json >/dev/null 2>&1; then
+        block_session="$candidate"
+        break
+      fi
+    done
+    [ -n "$block_session" ] || exit 1
+    case "$action" in
+      capture)
+        out="$(rex capture -s "$block_session" -b "$target" --trim 2>/dev/null)" || exit 1
+        if [ -n "${2:-}" ]; then
+          printf '%s\n' "$out" | tail -n "$2"
+        else
+          printf '%s\n' "$out"
+        fi
+        exit 0
+        ;;
+    esac
+    rex block focus -s "$block_session" "$target" >/dev/null 2>&1 || exit 1
+    # Showing the session is a client action; it needs Remote Control, so a
+    # refusal is not a failure of the focus itself.
+    window="$(rex block inspect -s "$block_session" "$target" --json 2>/dev/null \
+      | jq -r '.block.window_id // empty')"
+    rex do session.select "session_id=$block_session" ${window:+"window_id=$window"} \
+      >/dev/null 2>&1 \
+      || echo "muxloc-rex: focused the block, but showing its session needs Remote Control in Rex.app (Settings > General)" >&2
+    exit 0
+    ;;
+esac
 
 active || exit 1
 [ "${1:-}" = active ] && exit 0

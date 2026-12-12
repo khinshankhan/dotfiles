@@ -19,6 +19,9 @@
 # Actions:
 #   rename <name>  set the tab label
 #   reset-name     label the tab with its position again, herdr's default
+#   capture <id> [lines]
+#                  print that pane's recent output; with lines, only the last
+#                  N. Works outside herdr too
 #   focus <id>     jump to that pane; works outside herdr too
 
 # Executable only: sourcing would leak its functions/variables into your
@@ -50,6 +53,15 @@ if [ "${1:-}" = focus ]; then
   [ -n "${tab:-}" ] && [ "$tab" != null ] || exit 1
   herdr workspace focus "$ws" >/dev/null && herdr tab focus "$tab" >/dev/null
   exit
+fi
+
+if [ "${1:-}" = capture ]; then
+  [ -n "${2:-}" ] && have herdr || exit 1
+  # Plain text unless herdr wraps it in its JSON envelope.
+  out="$(herdr pane read "$2" --source recent ${3:+--lines "$3"} 2>/dev/null)" || exit 1
+  printf '%s' "$out" | jq -er '.result.read.text // .result.text' 2>/dev/null \
+    || printf '%s\n' "$out"
+  exit 0
 fi
 
 active || exit 1

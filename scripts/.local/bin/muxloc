@@ -22,6 +22,9 @@
 #   reset-name     restore the default name, so autoname says "yes" again
 #   focus <id>     jump to the pane an earlier `muxloc id` named. Works from
 #                  anywhere, eg a notification click outside any multiplexer
+#   capture <id> [lines]
+#                  print that pane's screen and recent scrollback as plain
+#                  text; with lines, only the last N. Works from anywhere
 #   launch         run a command in a new tab/window; see muxloc launch --help
 #
 #   help           this text (also -h, --help)
@@ -75,13 +78,19 @@ backends() {
 
 get() { "muxloc-$mux" "$@" 2>/dev/null; }
 
-# focus runs from anywhere, so it can't detect a backend from the
-# environment; the id names its multiplexer instead ("<mux>:<backend id>").
-if [ "${1:-}" = focus ]; then
-  id="${2:-}" m="${2%%:*}"
-  [ -n "$id" ] && [ "$m" != "$id" ] && have "muxloc-$m" || exit 1
-  exec "muxloc-$m" focus "${id#*:}"
-fi
+# focus and capture act on a pane named by id and run from anywhere, so
+# they can't detect a backend from the environment; the id names its
+# multiplexer instead ("<mux>:<backend id>").
+case "${1:-}" in
+  focus | capture)
+    action="$1"
+    shift
+    id="${1:-}" m="${1%%:*}"
+    [ -n "$id" ] && [ "$m" != "$id" ] && have "muxloc-$m" || exit 1
+    shift
+    exec "muxloc-$m" "$action" "${id#*:}" "$@"
+    ;;
+esac
 
 # session:window, plus .pane when the tab/window is split.
 where() {

@@ -19,6 +19,9 @@
 # Actions:
 #   rename <name>  rename the window
 #   reset-name     hand the name back to tmux (automatic-rename on)
+#   capture <id> [lines]
+#                  print that pane's screen and scrollback; with lines, only
+#                  the last N. Works outside tmux too
 #   focus <id>     switch to that pane; works outside tmux too
 
 # Executable only: sourcing would leak its functions/variables into your
@@ -46,6 +49,17 @@ if [ "${1:-}" = focus ]; then
   tmux -S "$socket" switch-client -t "$target" 2>/dev/null
   tmux -S "$socket" select-window -t "$target" \; select-pane -t "$target"
   exit
+fi
+
+# capture takes the same "<pane>@<socket>" id as focus.
+if [ "${1:-}" = capture ]; then
+  shift
+  target="${1%%@*}" socket="${1#*@}"
+  [ -n "$target" ] && [ -n "$socket" ] && [ "$socket" != "${1:-}" ] && have tmux || exit 1
+  tmux -S "$socket" capture-pane -p -J -S - -t "$target" 2>/dev/null \
+    | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' \
+    | if [ -n "${2:-}" ]; then tail -n "$2"; else cat; fi
+  exit "${PIPESTATUS[0]}"
 fi
 
 active || exit 1
