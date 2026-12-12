@@ -25,6 +25,9 @@
 #   capture <id> [lines]
 #                  print that pane's screen and recent scrollback as plain
 #                  text; with lines, only the last N. Works from anywhere
+#   send [-n] <id> <text>
+#                  type text into that pane and press Enter, so a command or
+#                  prompt runs; -n types it without Enter. Works from anywhere
 #   launch         run a command in a new tab/window; see muxloc launch --help
 #
 #   help           this text (also -h, --help)
@@ -78,17 +81,22 @@ backends() {
 
 get() { "muxloc-$mux" "$@" 2>/dev/null; }
 
-# focus and capture act on a pane named by id and run from anywhere, so
+# focus, capture and send act on a pane named by id and run from anywhere, so
 # they can't detect a backend from the environment; the id names its
 # multiplexer instead ("<mux>:<backend id>").
 case "${1:-}" in
-  focus | capture)
+  focus | capture | send)
     action="$1"
     shift
+    flags=()
+    if [ "$action" = send ] && [ "${1:-}" = -n ]; then
+      flags=(-n)
+      shift
+    fi
     id="${1:-}" m="${1%%:*}"
     [ -n "$id" ] && [ "$m" != "$id" ] && have "muxloc-$m" || exit 1
     shift
-    exec "muxloc-$m" "$action" "${id#*:}" "$@"
+    exec "muxloc-$m" "$action" ${flags[@]+"${flags[@]}"} "${id#*:}" "$@"
     ;;
 esac
 

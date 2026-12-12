@@ -22,6 +22,9 @@
 #   capture <id> [lines]
 #                  print that pane's screen and scrollback; with lines, only
 #                  the last N. Works outside tmux too
+#   send [-n] <id> <text>
+#                  paste text into that pane and press Enter (-n: no Enter).
+#                  Works outside tmux too
 #   focus <id>     switch to that pane; works outside tmux too
 
 # Executable only: sourcing would leak its functions/variables into your
@@ -51,15 +54,30 @@ if [ "${1:-}" = focus ]; then
   exit
 fi
 
-# capture takes the same "<pane>@<socket>" id as focus.
-if [ "${1:-}" = capture ]; then
+# capture and send take the same "<pane>@<socket>" id as focus.
+if [ "${1:-}" = capture ] || [ "${1:-}" = send ]; then
+  action="$1"
   shift
+  submit=1
+  if [ "$action" = send ] && [ "${1:-}" = -n ]; then
+    submit=""
+    shift
+  fi
   target="${1%%@*}" socket="${1#*@}"
   [ -n "$target" ] && [ -n "$socket" ] && [ "$socket" != "${1:-}" ] && have tmux || exit 1
-  tmux -S "$socket" capture-pane -p -J -S - -t "$target" 2>/dev/null \
-    | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' \
-    | if [ -n "${2:-}" ]; then tail -n "$2"; else cat; fi
-  exit "${PIPESTATUS[0]}"
+  if [ "$action" = capture ]; then
+    tmux -S "$socket" capture-pane -p -J -S - -t "$target" 2>/dev/null \
+      | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' \
+      | if [ -n "${2:-}" ]; then tail -n "$2"; else cat; fi
+    exit "${PIPESTATUS[0]}"
+  fi
+  [ -n "${2:-}" ] || exit 1
+  # A paste, not keystrokes, so a coding agent takes multi-line text as one
+  # input; Enter then submits it.
+  printf '%s' "$2" | tmux -S "$socket" load-buffer -b muxloc-send - || exit 1
+  tmux -S "$socket" paste-buffer -d -p -b muxloc-send -t "$target" || exit 1
+  [ -z "$submit" ] || tmux -S "$socket" send-keys -t "$target" Enter
+  exit
 fi
 
 active || exit 1

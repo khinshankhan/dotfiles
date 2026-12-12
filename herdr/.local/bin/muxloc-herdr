@@ -22,6 +22,9 @@
 #   capture <id> [lines]
 #                  print that pane's recent output; with lines, only the last
 #                  N. Works outside herdr too
+#   send [-n] <id> <text>
+#                  type text into that pane and press Enter (-n: no Enter).
+#                  Works outside herdr too
 #   focus <id>     jump to that pane; works outside herdr too
 
 # Executable only: sourcing would leak its functions/variables into your
@@ -62,6 +65,19 @@ if [ "${1:-}" = capture ]; then
   printf '%s' "$out" | jq -er '.result.read.text // .result.text' 2>/dev/null \
     || printf '%s\n' "$out"
   exit 0
+fi
+
+if [ "${1:-}" = send ]; then
+  shift
+  submit=1
+  if [ "${1:-}" = -n ]; then
+    submit=""
+    shift
+  fi
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] && have herdr || exit 1
+  herdr pane send-text "$1" "$2" >/dev/null || exit 1
+  [ -z "$submit" ] || herdr pane send-keys "$1" Enter >/dev/null
+  exit
 fi
 
 active || exit 1

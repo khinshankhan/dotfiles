@@ -24,6 +24,9 @@
 #   capture <id> [lines]
 #                  print that block's screen and scrollback; with lines, only
 #                  the last N. Works anywhere
+#   send [-n] <id> <text>
+#                  type text into that block and press Enter (-n: no Enter).
+#                  Works anywhere
 #   focus <id>     jump to that block; works outside Rex too. Always updates
 #                  the server; also switches the app to it when Rex.app's
 #                  Remote Control allows client actions
@@ -47,14 +50,19 @@ active() {
   [ -n "$block" ] && have rex && have jq
 }
 
-# focus and capture need no pane of our own: they run from anywhere, eg a
+# focus, capture and send need no pane of our own: they run from anywhere, eg a
 # notification click or a coordinator driving a worker. Rex only resolves a
 # block inside the session it is told about (the current one by default), so
 # find the block's session first.
 case "${1:-}" in
-  focus | capture)
+  focus | capture | send)
     action="$1"
     shift
+    submit=(--submit)
+    if [ "$action" = send ] && [ "${1:-}" = -n ]; then
+      submit=()
+      shift
+    fi
     [ -n "${1:-}" ] && have rex && have jq || exit 1
     target="$1"
     block_session=""
@@ -74,6 +82,11 @@ case "${1:-}" in
           printf '%s\n' "$out"
         fi
         exit 0
+        ;;
+      send)
+        [ -n "${2:-}" ] || exit 1
+        rex send ${submit[@]+"${submit[@]}"} -s "$block_session" -b "$target" "$2" >/dev/null
+        exit
         ;;
     esac
     rex block focus -s "$block_session" "$target" >/dev/null 2>&1 || exit 1
