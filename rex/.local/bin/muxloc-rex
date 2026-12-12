@@ -46,6 +46,12 @@ if (return 0 2>/dev/null); then
   return 1
 fi
 
+# Rex puts its CLI on the PATH of terminals it starts and sets REX_BIN_DIR, but
+# a caller with a rebuilt PATH (eg an agent hook) loses both. rex itself lives
+# in the app bundle; the Current link is the same one.
+rex_app="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS"
+PATH="$PATH${REX_BIN_DIR:+:$REX_BIN_DIR}:$rex_app"
+
 have() { command -v "$1" >/dev/null 2>&1; }
 
 block="${REX_BLOCK:-}"
