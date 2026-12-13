@@ -57,7 +57,9 @@ for f in "$DOTFILES"/*/.config/dottie/dirs.d/*.list; do
         [ -n "$line" ] || continue
         unfold "$line"
         mkdir -p "$HOME/$line"
-        touch "$HOME/$line/.keep"
+        # leave an existing .keep alone: home-manager links some into the
+        # read-only nix store (eg ~/.local/state/.keep), and touch follows it
+        [ -e "$HOME/$line/.keep" ] || [ -L "$HOME/$line/.keep" ] || touch "$HOME/$line/.keep"
     done < "$f"
 done
 
