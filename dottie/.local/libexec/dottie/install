@@ -3,49 +3,62 @@
 set -euo pipefail
 
 DOTFILES="${DOTFILES:-$HOME/dotfiles}"
-cd "$DOTFILES"
+LIBEXEC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Non-package top-level dirs are listed in the repo-root .stow-local-ignore
+# Non-package top-level dirs are listed in each repo's root .stow-local-ignore
 # (one dir name per line, # comments ok). Build a newline-delimited ignore set
 # (avoids bash 4 associative arrays -- macOS ships bash 3.2). .git is always in.
-ignore=$'\n.git\n'
-if [ -f .stow-local-ignore ]; then
+ignore=""
+load_ignore() {
+    ignore=$'\n.git\n'
+    [ -f "$1/.stow-local-ignore" ] || return 0
+    local line
     while IFS= read -r line; do
         line="${line%%#*}"
         line="$(printf '%s' "$line" | tr -d '[:space:]')"
         [ -n "$line" ] && ignore="$ignore$line"$'\n'
-    done < .stow-local-ignore
-fi
+    done < "$1/.stow-local-ignore"
+}
 is_ignored() { case "$ignore" in *$'\n'"$1"$'\n'*) return 0 ;; *) return 1 ;; esac; }
 
 usage() {
     echo "usage: dottie install [--dry-run] <package> [package...]"
-    echo "       dottie install --machine <name> [--dry-run|--apply]"
-    echo "machine lists: $DOTFILES/packages/<name>/dotfiles.list"
+    echo "       dottie install --machine <name> [--dry-run|--apply] [--no-prestow]"
+    echo "machine lists: <repo>/packages/<name>/dotfiles.list, in every dotfiles repo"
     cat <<'EOF'
 
-Named packages apply by default; add --dry-run to preview.
-Machine lists preview by default; add --apply to install.
+Named packages apply by default; add --dry-run to preview. They come from the
+repo you run dottie in.
+
+Machine lists preview by default; add --apply to install. A machine install
+covers every dotfiles repo on this machine (~/dotfiles* and ~/.dotfiles*):
+each repo with a packages/<name>/dotfiles.list stows the packages it lists,
+and repos without one are skipped. --apply runs dottie prestow in each of
+those repos first, so their shared dirs and bridge links exist too;
+--no-prestow skips that and only stows.
 Flags may appear before or after package names. Do not combine --dry-run
 and --apply, or mix named packages with --machine.
 
 Machine lists contain one package name per line, with optional # comments
-and blank lines. Missing, empty, or invalid lists fail without changing links.
-Packages omitted from a list are not uninstalled.
+and blank lines. A missing, empty, or invalid list in any repo fails the
+whole install without changing links. Packages omitted from a list are not
+uninstalled.
 
 examples:
   dottie install git tmux --dry-run
   dottie install git tmux
   dottie install --machine gengar
   dottie install --machine gengar --apply
+  dottie install --machine gengar --apply --no-prestow
 
-Run dottie prestow before installation to prepare shared directories.
+For named packages, run dottie prestow first to prepare shared directories.
 EOF
 }
 
 pkgs=()
 machine=""
 mode=""
+prestow=1
 while [ "$#" -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
@@ -56,6 +69,7 @@ while [ "$#" -gt 0 ]; do
             fi
             mode="$1"
             shift ;;
+        --no-prestow) prestow=0; shift ;;
         --machine)
             if [ "$#" -lt 2 ] || [ -n "$machine" ]; then
                 usage >&2
@@ -73,54 +87,98 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-if [ -n "$machine" ]; then
-    if [ "${#pkgs[@]}" -gt 0 ]; then
-        echo "dottie install: choose packages or --machine, not both" >&2
+# Check one repo's selection before Stow can change any links. Accept only
+# top-level package names, never paths or Stow options.
+validate() {
+    local repo="$1" d
+    shift
+    if [ "$#" -eq 0 ]; then
+        echo "dottie install: no packages selected in $repo" >&2
+        return 1
+    fi
+    load_ignore "$repo"
+    for d in "$@"; do
+        case "$d" in
+            .*|-*|*/*|*[!a-zA-Z0-9_.-]*)
+                echo "dottie install: invalid package name '$d' in $repo" >&2
+                return 1 ;;
+        esac
+        if is_ignored "$d" || [ ! -d "$repo/$d" ]; then
+            echo "dottie install: no package '$d' in $repo" >&2
+            return 1
+        fi
+    done
+}
+
+stow_repo() {
+    local repo="$1"
+    shift
+    local flags=(-Rvt)
+    [ "$mode" = --dry-run ] && flags=(-nRvt)
+    (cd "$repo" && stow "${flags[@]}" "$HOME" "$@")
+}
+
+# Named packages: the current repo only, as before.
+if [ -z "$machine" ]; then
+    if [ "$prestow" -eq 0 ]; then
+        echo "dottie install: --no-prestow only applies to --machine (named installs never prestow)" >&2
         exit 1
     fi
-    mode="${mode:---dry-run}"
-    manifest="$DOTFILES/packages/$machine/dotfiles.list"
-    if [ ! -f "$manifest" ]; then
-        echo "dottie install: no machine list at $manifest" >&2
-        exit 1
-    fi
+    mode="${mode:---apply}"
+    validate "$DOTFILES" "${pkgs[@]+"${pkgs[@]}"}" || { usage >&2; exit 1; }
+    [ "$mode" = --dry-run ] && echo "dottie install: preview only; no links will be changed"
+    stow_repo "$DOTFILES" "${pkgs[@]}"
+    exit 0
+fi
+
+if [ "${#pkgs[@]}" -gt 0 ]; then
+    echo "dottie install: choose packages or --machine, not both" >&2
+    exit 1
+fi
+mode="${mode:---dry-run}"
+
+# Machine list: read and validate every repo's list first, so a bad list
+# anywhere fails before any repo's links change. Parallel arrays of repo and
+# its space-separated packages (package names never contain spaces).
+repos=()
+lists=()
+shopt -s nullglob
+for repo in "$HOME"/dotfiles* "$HOME"/.dotfiles*; do
+    manifest="$repo/packages/$machine/dotfiles.list"
+    [ -f "$manifest" ] || continue
+    list=()
     while IFS= read -r line || [ -n "$line" ]; do
         line="${line%%#*}"
         line="$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-        [ -n "$line" ] && pkgs+=("$line")
+        [ -n "$line" ] && list+=("$line")
     done < "$manifest"
-fi
-mode="${mode:---apply}"
-
-# Validate the entire selection before Stow can change any links. Accept only
-# top-level package names, never paths or Stow options.
-if [ "${#pkgs[@]}" -eq 0 ]; then
-    echo "dottie install: no packages selected" >&2
-    usage >&2
+    validate "$repo" "${list[@]+"${list[@]}"}" || exit 1
+    repos+=("$repo")
+    lists+=("${list[*]}")
+done
+shopt -u nullglob
+if [ "${#repos[@]}" -eq 0 ]; then
+    echo "dottie install: no repo has a machine list for '$machine' (packages/$machine/dotfiles.list)" >&2
     exit 1
 fi
-for d in "${pkgs[@]}"; do
-    case "$d" in
-        .*|-*|*/*|*[!a-zA-Z0-9_.-]*)
-            echo "dottie install: invalid package name '$d'" >&2
-            exit 1 ;;
-    esac
-    if is_ignored "$d" || [ ! -d "$d" ]; then
-        echo "dottie install: no package '$d' in $DOTFILES" >&2
-        exit 1
-    fi
-done
 
-stow_flags=(-Rvt)
-if [ "$mode" = --dry-run ]; then
-    stow_flags=(-nRvt)
-    echo "dottie install: preview only; no links will be changed"
-fi
-stow "${stow_flags[@]}" "$HOME" "${pkgs[@]}"
+[ "$mode" = --dry-run ] && echo "dottie install: preview only; no links will be changed"
+i=0
+while [ "$i" -lt "${#repos[@]}" ]; do
+    repo="${repos[$i]}"
+    echo "==> ~${repo#"$HOME"}: ${lists[$i]}"
+    if [ "$mode" = --apply ] && [ "$prestow" -eq 1 ]; then
+        DOTFILES="$repo" "$LIBEXEC/prestow"
+    fi
+    # word splitting on purpose: the list is space-separated package names
+    # shellcheck disable=SC2086
+    stow_repo "$repo" ${lists[$i]}
+    i=$((i + 1))
+done
 
 # Remember the machine an applied list was for, so `dottie doctor` can check
 # against it without being told (machine names needn't match the hostname).
-if [ -n "$machine" ] && [ "$mode" = --apply ]; then
+if [ "$mode" = --apply ]; then
     state="${XDG_STATE_HOME:-$HOME/.local/state}/dottie"
     mkdir -p "$state" && printf '%s\n' "$machine" > "$state/machine"
 fi
