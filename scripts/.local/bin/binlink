@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Symlink an executable into the user bin dir (~/.local/bin, the XDG user
+# executables location) so it lands on PATH.
+#
+#   binlink <file> [name]
+#
+# name defaults to the file's basename. BINLINK_DIR overrides the target dir.
+# An existing symlink is replaced; a real file in the way is left alone.
+set -euo pipefail
+
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+    echo "usage: binlink <file> [name]" >&2
+    exit 2
+fi
+
+src="$1"
+name="${2:-$(basename "$src")}"
+dir="${BINLINK_DIR:-$HOME/.local/bin}"
+
+if [ ! -f "$src" ]; then
+    echo "binlink: not a file: $src" >&2
+    exit 1
+fi
+if [ ! -x "$src" ]; then
+    echo "binlink: not executable: $src" >&2
+    exit 1
+fi
+case "$name" in
+    */*) echo "binlink: name must not contain a slash: $name" >&2; exit 2 ;;
+esac
+
+# absolute path of the file, so the link survives a cd
+abs="$(cd "$(dirname "$src")" && pwd -P)/$(basename "$src")"
+dest="$dir/$name"
+
+if [ -e "$dest" ] && [ ! -L "$dest" ]; then
+    echo "binlink: $dest exists and is not a symlink, leaving it" >&2
+    exit 1
+fi
+
+mkdir -p "$dir"
+ln -sfn "$abs" "$dest"
+echo "$dest -> $abs"
