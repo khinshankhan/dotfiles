@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Approve a GitHub PR from a link, choosing which token in the environment to
+# act as.
+#
+#   lgtm <pr-url>                 list identities, pick one, approve
+#   lgtm <pr-url> -t GH_TOKEN     approve as that env var, no prompt
+#   lgtm whoami                   just list identities
+#   lgtm <pr-url> -m "lgtm"       optional review body
+#   lgtm <pr-url> -v              show the PR title and confirm before approving
+set -euo pipefail
+
+# Env vars treated as GitHub tokens: anything matching *GH*TOKEN* / *GITHUB*TOKEN*
+token_vars() {
+  env | cut -d= -f1 | grep -E '^(GH|GITHUB)_?[A-Z_]*TOKEN[A-Z_]*$|^GH_TOKEN$' | sort -u
+}
+
+login_for() {
+  GH_TOKEN="${!1}" GITHUB_TOKEN= gh api user --jq .login 2>/dev/null || echo "?"
+}
+
+list_identities() {
+  local v
+  while read -r v; do
+    printf '%-20s %s\n' "$v" "$(login_for "$v")"
+  done < <(token_vars)
+}
+
+url=""; var=""; msg=""; verify=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    whoami) list_identities; exit 0 ;;
+    -t|--token) var="$2"; shift 2 ;;
+    -m|--message) msg="$2"; shift 2 ;;
+    -v|--verify) verify=1; shift ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    *) url="$1"; shift ;;
+  esac
+done
+
+[[ "$url" =~ github\.com/([^/]+)/([^/]+)/pull/([0-9]+) ]] || { echo "need a PR url like https://github.com/org/repo/pull/123" >&2; exit 1; }
+repo="${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+num="${BASH_REMATCH[3]}"
+
+if [[ -z "$var" ]]; then
+  # One token per distinct login: several vars for the same account are not a choice.
+  vars=(); logins=(); seen=" "
+  while read -r v; do
+    l="$(login_for "$v")"
+    [[ "$seen" == *" $l "* ]] && continue
+    seen+="$l "; vars+=("$v"); logins+=("$l")
+  done < <(token_vars)
+  [[ ${#vars[@]} -gt 0 ]] || { echo "no GitHub token env vars found" >&2; exit 1; }
+  if [[ ${#vars[@]} -eq 1 ]]; then
+    var="${vars[0]}"
+  else
+    echo "Identities:"
+    for i in "${!vars[@]}"; do
+      printf '  %d) %-20s %s\n' "$((i+1))" "${vars[$i]}" "${logins[$i]}"
+    done
+    read -r -p "Approve $repo#$num as which? [1-${#vars[@]}] " pick
+    var="${vars[$((pick-1))]}"
+  fi
+fi
+
+[[ -n "${!var:-}" ]] || { echo "$var is not set" >&2; exit 1; }
+me="$(login_for "$var")"
+
+export GH_TOKEN="${!var}"; export GITHUB_TOKEN=
+author="$(gh pr view "$num" -R "$repo" --json author,title --jq '"\(.author.login): \(.title)"')"
+echo "PR: $author"
+if [[ "${author%%:*}" == "$me" ]]; then
+  echo "refusing: $me authored this PR (GitHub disallows self-approval)" >&2; exit 1
+fi
+
+if [[ "$verify" -eq 1 ]]; then
+  read -r -p "Approve as $me? [y/N] " ok
+  [[ "$ok" =~ ^[Yy]$ ]] || { echo "not approved"; exit 1; }
+fi
+
+args=(pr review "$num" -R "$repo" --approve)
+[[ -n "$msg" ]] && args+=(--body "$msg")
+gh "${args[@]}"
+echo "Approved $repo#$num as $me"
