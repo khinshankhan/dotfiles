@@ -87,7 +87,8 @@ case "${1:-}" in
       shift
     fi
     [ -n "${1:-}" ] && have rex && have jq || exit 1
-    target="$1"
+    # muxloc ids are rex:block:<id>; older Rex builds only take block:<id>.
+    target="${1#rex:}"
     block_session=""
     for candidate in $(rex ls --json 2>/dev/null | jq -r '.sessions[].session_id'); do
       if rex block inspect -s "$candidate" "$target" --json >/dev/null 2>&1; then
@@ -117,6 +118,13 @@ case "${1:-}" in
         ;;
       send)
         [ -n "${2:-}" ] || exit 1
+        # Older Rex builds have no --submit: type the text, then press Enter.
+        if [ ${#submit[@]} -gt 0 ] && ! rex send --help 2>/dev/null | grep -q -- --submit; then
+          rex send -s "$block_session" -b "$target" "$2" >/dev/null || exit 1
+          sleep 0.2
+          rex send-key -s "$block_session" -b "$target" enter >/dev/null
+          exit
+        fi
         rex send ${submit[@]+"${submit[@]}"} -s "$block_session" -b "$target" "$2" >/dev/null
         exit
         ;;
