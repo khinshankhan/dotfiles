@@ -1,9 +1,17 @@
 package tui
 
 import (
+	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/khinshankhan/boswell/session"
 )
 
 func TestEditorCommandRunsTheChosenEditor(t *testing.T) {
@@ -32,6 +40,71 @@ func TestEditorCommandRunsTheChosenEditor(t *testing.T) {
 			}
 			if string(out) != tt.want {
 				t.Errorf("ran %q, want %q", out, tt.want)
+			}
+		})
+	}
+}
+
+// untilEdited is the browser, quitting once the editor has closed.
+type untilEdited struct{ tea.Model }
+
+func (u untilEdited) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := u.Model.Update(msg)
+	if _, ok := msg.(editedMsg); ok {
+		cmd = tea.Quit
+	}
+	return untilEdited{next}, cmd
+}
+
+func TestVOpensACopyOfTheTranscriptAndCleansUp(t *testing.T) {
+	tests := []struct {
+		name, exit, footer string
+	}{
+		{"editor exits well", "0", "j/k scroll"},
+		{"editor fails", "3", "exit status 3"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tmp, bin := t.TempDir(), t.TempDir()
+			seen := filepath.Join(bin, "seen")
+			editor := filepath.Join(bin, "editor")
+			if err := os.WriteFile(editor, []byte("#!/bin/sh\ncp \"$2\" \"$1\"\nexit "+tt.exit+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("TMPDIR", tmp)
+			t.Setenv("VISUAL", "'"+editor+"' '"+seen+"'")
+
+			m := testModel(80, 18)
+			opened, _ := m.Update(loadedMsg{
+				info: session.Info{Source: session.Claude, Path: "/a", Title: "a session"},
+				msgs: []session.Message{{Kind: session.KindUser, Text: "hello there"}},
+			})
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			p := tea.NewProgram(untilEdited{opened}, tea.WithContext(ctx), tea.WithInput(nil), tea.WithOutput(io.Discard), tea.WithWindowSize(80, 18))
+			go p.Send(key("v"))
+			final, err := p.Run()
+			if err != nil {
+				t.Fatalf("the editor never came back: %v", err)
+			}
+
+			text, err := os.ReadFile(seen)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(text), "hello there") {
+				t.Errorf("the editor was given %q, not the transcript", text)
+			}
+			left, err := os.ReadDir(tmp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(left) != 0 {
+				t.Errorf("%s was left behind", left[0].Name())
+			}
+			screen := strings.Split(ansi.Strip(final.View().Content), "\n")
+			if footer := screen[len(screen)-1]; !strings.Contains(footer, tt.footer) {
+				t.Errorf("footer %q does not say %q", footer, tt.footer)
 			}
 		})
 	}
