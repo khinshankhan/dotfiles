@@ -39,9 +39,11 @@ func openInEditor(text string) tea.Cmd {
 //
 //	emacsclient -a '' -c
 //
-// The shell outlives boswell when the terminal closes, so it removes path
-// too. It catches ctrl-c, which reaches it as well as the editor, only to
-// keep waiting: in less, ctrl-c stops a search.
+// The shell puts the terminal's modes back, as Bubble Tea takes whatever the
+// editor leaves to be how it found them: an editor that crashed in raw mode
+// left the person's shell in it. It outlives boswell when the terminal
+// closes, so it removes path too. It catches ctrl-c, which reaches it as well
+// as the editor, only to keep waiting: in less, ctrl-c stops a search.
 func editorCommand(path string) *exec.Cmd {
 	editor := "less"
 	for _, name := range []string{"VISUAL", "EDITOR"} {
@@ -50,7 +52,8 @@ func editorCommand(path string) *exec.Cmd {
 			break
 		}
 	}
-	const setup = `trap 'rm -f "$1"' EXIT
+	const setup = `modes=$(stty -g 2>/dev/null)
+trap 'rm -f "$1"; [ -z "$modes" ] || stty "$modes" 2>/dev/null' EXIT
 trap 'exit 129' HUP TERM
 trap : INT QUIT
 `
