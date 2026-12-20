@@ -35,7 +35,13 @@ func openInEditor(text string) tea.Cmd {
 
 // editorCommand opens path in $VISUAL, then $EDITOR, then less. The shell
 // splits the variable, as git does, because editors are often set with
-// arguments: "emacsclient -a ” -c".
+// arguments:
+//
+//	emacsclient -a '' -c
+//
+// The shell outlives boswell when the terminal closes, so it removes path
+// too. It catches ctrl-c, which reaches it as well as the editor, only to
+// keep waiting: in less, ctrl-c stops a search.
 func editorCommand(path string) *exec.Cmd {
 	editor := "less"
 	for _, name := range []string{"VISUAL", "EDITOR"} {
@@ -44,5 +50,9 @@ func editorCommand(path string) *exec.Cmd {
 			break
 		}
 	}
-	return exec.Command("sh", "-c", editor+` "$1"`, "sh", path)
+	const setup = `trap 'rm -f "$1"' EXIT
+trap 'exit 129' HUP TERM
+trap : INT QUIT
+`
+	return exec.Command("sh", "-c", setup+editor+` "$1"`, "sh", path)
 }

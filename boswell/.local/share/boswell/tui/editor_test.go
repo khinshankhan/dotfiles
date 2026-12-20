@@ -109,3 +109,33 @@ func TestVOpensACopyOfTheTranscriptAndCleansUp(t *testing.T) {
 		})
 	}
 }
+
+// Closing the terminal hangs up boswell and the shell running the editor, so
+// boswell isn't there to remove the copy.
+func TestTheCopyGoesWhenTheTerminalCloses(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "copy.txt")
+	if err := os.WriteFile(path, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VISUAL", "kill -HUP $$; :")
+	if err := editorCommand(path).Run(); err == nil {
+		t.Error("the hang-up was not reported")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the copy is still there: %v", err)
+	}
+}
+
+// Ctrl-c in less stops a search, and reaches the shell around it as well. The
+// shell must wait for the editor, or both would read the terminal at once.
+func TestCtrlCLeavesTheEditorRunning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "copy.txt")
+	if err := os.WriteFile(path, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VISUAL", "kill -INT $$; cat")
+	out, err := editorCommand(path).Output()
+	if err != nil || string(out) != "hello" {
+		t.Errorf("the editor showed %q, error %v; want hello", out, err)
+	}
+}
