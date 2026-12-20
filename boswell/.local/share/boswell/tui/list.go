@@ -28,6 +28,7 @@ type row struct {
 // listModel is the session picker.
 type listModel struct {
 	home    string
+	height  int // screen rows the list gets
 	all     []session.Info
 	rows    []row
 	cursor  int
@@ -64,7 +65,8 @@ func (l *listModel) setSessions(infos []session.Info) {
 }
 
 // refilter rebuilds the visible rows from the filter and source toggle,
-// keeping the cursor on the same session when it is still visible.
+// keeping the cursor on the same session, and on screen, when it is still
+// visible.
 func (l *listModel) refilter() {
 	var keep string
 	if l.cursor < len(l.rows) {
@@ -107,7 +109,7 @@ func (l *listModel) refilter() {
 			break
 		}
 	}
-	l.offset = 0
+	l.scrollIntoView()
 }
 
 func (l listModel) activity(in session.Info) session.Activity {
@@ -137,12 +139,12 @@ func (l listModel) selected() (session.Info, bool) {
 	return l.rows[l.cursor].info, true
 }
 
-func (l *listModel) move(delta, height int) {
+func (l *listModel) move(delta int) {
 	if len(l.rows) == 0 {
 		return
 	}
 	l.cursor = max(0, min(len(l.rows)-1, l.cursor+delta))
-	l.scrollIntoView(height)
+	l.scrollIntoView()
 }
 
 // rowHeight is how many screen lines one row takes: a title and a line of
@@ -154,15 +156,28 @@ func (l listModel) rowHeight() int {
 	return 3
 }
 
-func (l *listModel) scrollIntoView(height int) {
-	per := max(1, height/l.rowHeight())
+// setHeight changes how many screen rows the list gets.
+func (l *listModel) setHeight(height int) {
+	l.height = height
+	l.scrollIntoView()
+}
+
+// perPage is how many sessions fit on screen.
+func (l listModel) perPage() int {
+	return max(1, l.height/l.rowHeight())
+}
+
+// scrollIntoView moves the offset as little as it can to show the cursor
+// without leaving empty space under the last row.
+func (l *listModel) scrollIntoView() {
+	per := l.perPage()
 	if l.cursor < l.offset {
 		l.offset = l.cursor
 	}
 	if l.cursor >= l.offset+per {
 		l.offset = l.cursor - per + 1
 	}
-	l.offset = max(0, l.offset)
+	l.offset = max(0, min(l.offset, len(l.rows)-per))
 }
 
 // setHits shows the sessions a content search found, or clears the search
@@ -249,11 +264,10 @@ func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// update handles a key while the list has focus. bodyHeight is the number
-// of rows on screen. It returns a query when the person submitted a
-// content search.
-func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) {
-	page := max(1, bodyHeight/l.rowHeight())
+// update handles a key while the list has focus. It returns a query when
+// the person submitted a content search.
+func (l *listModel) update(msg tea.KeyPressMsg) (submit string) {
+	page := l.perPage()
 	if l.mode == inputSearch {
 		switch msg.String() {
 		case "enter":
@@ -295,9 +309,9 @@ func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) 
 			l.filter = ""
 			l.refilter()
 		case "up", "ctrl+p":
-			l.move(-1, bodyHeight)
+			l.move(-1)
 		case "down", "ctrl+n":
-			l.move(1, bodyHeight)
+			l.move(1)
 		default:
 			if t := msg.Key().Text; t != "" {
 				l.filter += t
@@ -308,21 +322,21 @@ func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) 
 	}
 	switch msg.String() {
 	case "up", "k":
-		l.move(-1, bodyHeight)
+		l.move(-1)
 	case "down", "j":
-		l.move(1, bodyHeight)
+		l.move(1)
 	case "pgup", "ctrl+b":
-		l.move(-page, bodyHeight)
+		l.move(-page)
 	case "pgdown", "ctrl+f":
-		l.move(page, bodyHeight)
+		l.move(page)
 	case "ctrl+u":
-		l.move(-page/2, bodyHeight)
+		l.move(-page / 2)
 	case "ctrl+d":
-		l.move(page/2, bodyHeight)
+		l.move(page / 2)
 	case "home", "g":
 		l.cursor, l.offset = 0, 0
 	case "end", "G":
-		l.move(len(l.rows), bodyHeight)
+		l.move(len(l.rows))
 	case "/":
 		l.mode = inputFilter
 	case "o":
@@ -357,8 +371,8 @@ func (l *listModel) update(msg tea.KeyPressMsg, bodyHeight int) (submit string) 
 	return ""
 }
 
-// viewRows draws the visible slice of the list, bodyHeight lines tall.
-func (l listModel) viewRows(width, bodyHeight int) []string {
+// viewRows draws the visible slice of the list, at most l.height lines.
+func (l listModel) viewRows(width int) []string {
 	if l.loading {
 		return []string{styleDim.Render("indexing sessions...")}
 	}
@@ -371,7 +385,7 @@ func (l listModel) viewRows(width, bodyHeight int) []string {
 	const ageW, srcW = 9, 6
 	terms := session.Terms(l.query)
 	var out []string
-	for i := l.offset; i < len(l.rows) && len(out) < bodyHeight; i++ {
+	for i := l.offset; i < len(l.rows) && len(out) < l.height; i++ {
 		in := l.rows[i].info
 		marker, title := "  ", lipgloss.NewStyle().Render(fit(in.Title, width-4))
 		if i == l.cursor {
@@ -402,8 +416,8 @@ func (l listModel) viewRows(width, bodyHeight int) []string {
 		}
 		out = append(out, "")
 	}
-	if len(out) > bodyHeight {
-		out = out[:bodyHeight]
+	if len(out) > l.height {
+		out = out[:l.height]
 	}
 	return out
 }

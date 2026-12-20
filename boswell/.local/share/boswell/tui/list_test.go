@@ -1,9 +1,13 @@
 package tui
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/khinshankhan/boswell/session"
 )
 
@@ -100,4 +104,76 @@ func TestOpenOnlyKeepsRunningSessions(t *testing.T) {
 	if len(l.rows) != 1 || l.rows[0].info.Title != "closed" {
 		t.Fatalf("filtering by session id: rows = %+v", l.rows)
 	}
+}
+
+// manySessions is n sessions titled "session 0" to "session n-1", the even
+// ones from Claude and the odd ones from Codex.
+func manySessions(n int) []session.Info {
+	var infos []session.Info
+	for i := range n {
+		src := session.Claude
+		if i%2 == 1 {
+			src = session.Codex
+		}
+		infos = append(infos, session.Info{Source: src, Path: fmt.Sprintf("/s/%d", i), Title: fmt.Sprintf("session %d", i), Modified: time.Now()})
+	}
+	return infos
+}
+
+func TestSelectionStaysOnScreenWhenTheRowsChange(t *testing.T) {
+	// 18 rows fit 5 sessions; session 30 is far below the first screen.
+	tests := []struct {
+		name   string
+		change func(m *model)
+		want   string
+	}{
+		{"typing a filter", func(m *model) { press(m, "/", "s") }, "session 30"},
+		{"clearing a filter", func(m *model) { press(m, "/", "3", "0", "esc") }, "session 30"},
+		{"sessions going live", func(m *model) {
+			live := session.Live{}
+			for i := range 40 {
+				live[fmt.Sprint(i)] = session.Busy
+			}
+			m.list.openOnly = true
+			next, _ := m.Update(liveMsg{live: live})
+			*m = next.(model)
+		}, "session 30"},
+		{"switching tab", func(m *model) { press(m, "2") }, "session 0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := testModel(80, 18)
+			m.list.setSessions(manySessions(40))
+			m.list.move(30)
+			tt.change(&m)
+			got := ansi.Strip(m.View().Content)
+			if !strings.Contains(got, "> "+tt.want+" ") {
+				t.Errorf("no selected row %q on screen:\n%s", tt.want, got)
+			}
+		})
+	}
+}
+
+// testModel is the browser in a window of the given size, with no sessions.
+func testModel(width, height int) model {
+	next, _ := newModel("/home/u").Update(tea.WindowSizeMsg{Width: width, Height: height})
+	return next.(model)
+}
+
+// press sends keys through the root model, as the terminal would.
+func press(m *model, keys ...string) {
+	for _, k := range keys {
+		next, _ := m.Update(key(k))
+		*m = next.(model)
+	}
+}
+
+func key(s string) tea.KeyPressMsg {
+	switch s {
+	case "esc":
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	}
+	return tea.KeyPressMsg{Code: []rune(s)[0], Text: s}
 }

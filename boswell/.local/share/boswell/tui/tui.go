@@ -105,7 +105,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.list.scrollIntoView(m.bodyHeight())
+		m.list.setHeight(m.bodyHeight())
 		if m.viewer != nil {
 			m.viewer.width = m.width - 2
 			m.viewer.rebuild(m.viewer.messageAtTop())
@@ -223,7 +223,7 @@ func (m *model) wheel(dir, notch int) {
 		return
 	}
 	if m.list.mode == inputNone {
-		m.list.move(dir, m.bodyHeight())
+		m.list.move(dir)
 	}
 }
 
@@ -245,7 +245,7 @@ func (m model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-	submit := m.list.update(msg, m.bodyHeight())
+	submit := m.list.update(msg)
 	if submit != "" {
 		return m, searchSessions(m.list.all, submit)
 	}
@@ -299,7 +299,7 @@ func (m model) View() tea.View {
 	} else {
 		top[0] = styleTitle.Render("boswell") + "  " + m.list.tabBar()
 		top[1] = m.inputLine()
-		body = m.list.viewRows(m.width, m.bodyHeight())
+		body = m.list.viewRows(m.width)
 	}
 	for len(body) < m.bodyHeight() {
 		body = append(body, "")
