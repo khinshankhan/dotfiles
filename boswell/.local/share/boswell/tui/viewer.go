@@ -187,8 +187,9 @@ func (v *viewerModel) jumpUser(dir, height int) {
 // starts. A folded run counts as one message, and tool output belongs to
 // its call. Going back from the middle of a message finds its start first.
 func (v *viewerModel) jumpMessage(dir, height int) {
+	cur := v.messageAtTop()
 	for n := v.top + dir; n >= 0 && n < len(v.lines); n += dir {
-		if v.startsMessage(n) {
+		if v.startsMessage(n) && (dir < 0 || v.lines[n].Msg != cur) {
 			v.top = n
 			v.clamp(height)
 			return

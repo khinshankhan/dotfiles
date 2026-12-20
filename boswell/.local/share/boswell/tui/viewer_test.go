@@ -69,6 +69,15 @@ func TestBracesStepThroughMessages(t *testing.T) {
 	}
 }
 
+func TestNextMessageFromTheTopSkipsThePromptOnScreen(t *testing.T) {
+	// A freshly opened transcript starts on the rule above the first prompt.
+	v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
+	v.update(key("}"), 1)
+	if got := v.messageAtTop(); got != 1 {
+		t.Errorf("message at top = %d, want 1", got)
+	}
+}
+
 func TestTogglesKeepTheTopMessage(t *testing.T) {
 	v := newTestViewer()
 	v.jumpUser(1, 5)
