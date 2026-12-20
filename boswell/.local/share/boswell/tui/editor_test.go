@@ -61,7 +61,7 @@ func TestVOpensACopyOfTheTranscriptAndCleansUp(t *testing.T) {
 		name, exit, footer string
 	}{
 		{"editor exits well", "0", "j/k scroll"},
-		{"editor fails", "3", "exit status 3"},
+		{"editor fails", "3", "editor: exit status 3 from '/"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

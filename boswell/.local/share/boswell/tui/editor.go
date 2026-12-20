@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 
@@ -29,13 +30,25 @@ func openInEditor(text string) tea.Cmd {
 	}
 	return tea.ExecProcess(editorCommand(path), func(err error) tea.Msg {
 		os.Remove(path)
+		if err != nil {
+			err = fmt.Errorf("%w from %s", err, editor())
+		}
 		return editedMsg{err}
 	})
 }
 
-// editorCommand opens path in $VISUAL, then $EDITOR, then less. The shell
-// splits the variable, as git does, because editors are often set with
-// arguments:
+// editor is the command to open a file with: $VISUAL, then $EDITOR, then less.
+func editor() string {
+	for _, name := range []string{"VISUAL", "EDITOR"} {
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+	}
+	return "less"
+}
+
+// editorCommand opens path in the person's editor. The shell splits the
+// command, as git does, because editors are often set with arguments:
 //
 //	emacsclient -a '' -c
 //
@@ -45,17 +58,10 @@ func openInEditor(text string) tea.Cmd {
 // closes, so it removes path too. It catches ctrl-c, which reaches it as well
 // as the editor, only to keep waiting: in less, ctrl-c stops a search.
 func editorCommand(path string) *exec.Cmd {
-	editor := "less"
-	for _, name := range []string{"VISUAL", "EDITOR"} {
-		if v := os.Getenv(name); v != "" {
-			editor = v
-			break
-		}
-	}
 	const setup = `modes=$(stty -g 2>/dev/null)
 trap 'rm -f "$1"; [ -z "$modes" ] || stty "$modes" 2>/dev/null' EXIT
 trap 'exit 129' HUP TERM
 trap : INT QUIT
 `
-	return exec.Command("sh", "-c", setup+editor+` "$1"`, "sh", path)
+	return exec.Command("sh", "-c", setup+editor()+` "$1"`, "sh", path)
 }
