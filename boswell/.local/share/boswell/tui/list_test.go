@@ -156,6 +156,42 @@ func TestSelectionStaysOnScreenWhenTheRowsChange(t *testing.T) {
 	}
 }
 
+func TestSelectionKeepsItsPlaceWhenItsSessionCloses(t *testing.T) {
+	open := func(ids ...int) session.Live {
+		live := session.Live{}
+		for _, i := range ids {
+			live[fmt.Sprint(i)] = session.Busy
+		}
+		return live
+	}
+	tests := []struct {
+		name   string
+		cursor int
+		live   session.Live
+		want   string
+	}{
+		{"the next one takes its row", 2, open(0, 1, 3, 4), "session 3"},
+		{"the last row falls back one", 4, open(0, 1, 2, 3), "session 3"},
+		{"still open, it stays selected", 2, open(1, 2, 3, 4), "session 2"},
+		{"others opening do not move it", 2, open(0, 1, 2, 3, 4, 5), "session 2"},
+		{"none left", 2, open(), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := testModel(80, 18)
+			m.list.openOnly = true
+			m.list.live = open(0, 1, 2, 3, 4)
+			m.list.setSessions(manySessions(6))
+			m.list.move(tt.cursor)
+			next, _ := m.Update(liveMsg{live: tt.live})
+			got, _ := next.(model).list.selected()
+			if got.Title != tt.want {
+				t.Errorf("selected %q, want %q", got.Title, tt.want)
+			}
+		})
+	}
+}
+
 // testModel is the browser in a window of the given size, with no sessions.
 func testModel(width, height int) model {
 	next, _ := newModel("/home/u").Update(tea.WindowSizeMsg{Width: width, Height: height})

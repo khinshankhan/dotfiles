@@ -120,8 +120,17 @@ func (l listModel) activity(in session.Info) session.Activity {
 // rebuilding when open-only is on and the set of open sessions changed.
 func (l *listModel) setLive(live session.Live) {
 	l.live = live
-	if l.openOnly {
-		l.refilter()
+	if !l.openOnly {
+		return
+	}
+	was, ok := l.selected()
+	cursor, offset := l.cursor, l.offset
+	l.refilter()
+	// When the selected session has closed, stay in its place rather than
+	// jump to the top of the list.
+	if now, _ := l.selected(); ok && now.Path != was.Path {
+		l.cursor, l.offset = max(0, min(cursor, len(l.rows)-1)), offset
+		l.scrollIntoView()
 	}
 }
 
