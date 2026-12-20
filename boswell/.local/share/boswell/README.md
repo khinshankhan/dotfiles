@@ -27,7 +27,7 @@ written in the last two minutes.
 | ------------- | --------------------------------------------------- |
 | `j` `k`       | move (arrows, `ctrl-d`/`ctrl-u`, `g`/`G` also work) |
 | `enter`       | open the session                                    |
-| `/`           | filter by agent, directory and title as you type    |
+| `/`           | filter by agent, directory, title and id as you type; `enter` opens the selected session |
 | `s`           | search the contents of every session                |
 | `o`           | show only open sessions                             |
 | `i`           | copy the session id                                 |

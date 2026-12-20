@@ -2,6 +2,8 @@ package tui
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -176,4 +178,30 @@ func key(s string) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: tea.KeyEnter}
 	}
 	return tea.KeyPressMsg{Code: []rune(s)[0], Text: s}
+}
+
+func TestEnterOpensTheSelectedSessionWhileFiltering(t *testing.T) {
+	m := testModel(80, 18)
+	log := filepath.Join(t.TempDir(), "abc.jsonl")
+	if err := os.WriteFile(log, []byte(`{"type":"user","message":{"role":"user","content":"hello there"}}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m.list.setSessions([]session.Info{
+		{Source: session.Codex, Path: "/b", Title: "other"},
+		{Source: session.Claude, Path: log, Title: "wanted"},
+	})
+	press(&m, "/", "w", "a", "n")
+	next, cmd := m.Update(key("enter"))
+	if cmd == nil {
+		t.Fatal("enter did not open anything")
+	}
+	next, _ = next.Update(cmd())
+	if got := ansi.Strip(next.View().Content); !strings.Contains(got, "hello there") {
+		t.Errorf("the transcript is not on screen:\n%s", got)
+	}
+	// Leaving the transcript goes back to the list, still filtered.
+	next, _ = next.Update(key("q"))
+	if got := ansi.Strip(next.View().Content); !strings.Contains(got, "> wanted") || strings.Contains(got, "other") {
+		t.Errorf("the filtered list did not come back:\n%s", got)
+	}
 }

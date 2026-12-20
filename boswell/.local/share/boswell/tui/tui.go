@@ -347,7 +347,7 @@ func (m model) footer() string {
 	}
 	switch m.list.mode {
 	case inputFilter:
-		return "type to filter  enter keep  esc clear"
+		return "type to filter  up/down move  enter open  esc clear"
 	case inputSearch:
 		return "words must all appear  enter search  esc cancel"
 	}
