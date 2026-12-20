@@ -55,6 +55,7 @@ In an open transcript:
 | `m`           | show or hide injected context (AGENTS.md and such)  |
 | `o`           | open every image on screen in the system viewer     |
 | `y` `Y`       | copy the message at the top, or the whole transcript|
+| `v`           | open the transcript, as shown, in `$VISUAL`, `$EDITOR` or `less` |
 | `i`           | copy the session id                                 |
 | `r`           | print and copy the resume command                   |
 | `M`           | turn mouse capture off or on (wheel scrolls; off lets you select text) |

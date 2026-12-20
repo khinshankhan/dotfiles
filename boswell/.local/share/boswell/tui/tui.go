@@ -141,6 +141,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		v.clamp(m.bodyHeight())
 		m.viewer = &v
 		m.status = ""
+	case editedMsg:
+		if msg.err != nil {
+			m.status = "editor: " + msg.err.Error()
+		}
 	case tea.MouseWheelMsg:
 		const notch = 3
 		if m.viewer != nil {
@@ -343,7 +347,7 @@ func (m model) footer() string {
 		if m.viewer.searching {
 			return "type to search  enter keep  esc cancel"
 		}
-		return "j/k scroll  [/] prompt  tab select  e fold/unfold  / search  t tools  T think  m context  y copy  i id  r resume  q back"
+		return "j/k scroll  [/] prompt  tab select  e fold/unfold  / search  t tools  T think  m context  y copy  v editor  i id  r resume  q back"
 	}
 	switch m.list.mode {
 	case inputFilter:

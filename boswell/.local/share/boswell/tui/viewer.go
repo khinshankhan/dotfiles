@@ -269,6 +269,8 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 	case "Y":
 		text := render.PlainText(v.msgs, v.info.Source, v.disp, 100)
 		return fmt.Sprintf("copied transcript (%d chars)", len(text)), copyToClipboard(text), false
+	case "v":
+		return "", openInEditor(render.PlainText(v.msgs, v.info.Source, v.disp, 100)), false
 	case "enter":
 		if v.focus.msg >= 0 {
 			return v.toggleFold(height), nil, false
