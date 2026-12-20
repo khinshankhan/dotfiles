@@ -36,6 +36,39 @@ func TestJumpUserMovesBetweenPrompts(t *testing.T) {
 	}
 }
 
+func TestBracesStepThroughMessages(t *testing.T) {
+	// The grouped fixture is a prompt (0), a run of three calls (1 to 6)
+	// and an answer (7).
+	tests := []struct {
+		name  string
+		tools render.ToolMode
+		keys  string
+		want  int
+	}{
+		{"next is the folded run as one stop", render.ToolsGrouped, "}", 1},
+		{"then the answer", render.ToolsGrouped, "}}", 7},
+		{"stays on the last message", render.ToolsGrouped, "}}}", 7},
+		{"back to the run", render.ToolsGrouped, "}}{", 1},
+		{"stays on the first message", render.ToolsGrouped, "}{{", 0},
+		{"from inside a message to its own start", render.ToolsGrouped, "}}j{", 7},
+		{"output is not a stop of its own", render.ToolsFull, "}}", 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// One row tall, so the last message can reach the top.
+			v := newViewer(session.Info{Source: session.Claude}, groupedFixture(), 80)
+			v.disp.Tools = tt.tools
+			v.rebuild(0)
+			for _, k := range tt.keys {
+				v.update(key(string(k)), 1)
+			}
+			if got := v.messageAtTop(); got != tt.want {
+				t.Errorf("message at top = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestTogglesKeepTheTopMessage(t *testing.T) {
 	v := newTestViewer()
 	v.jumpUser(1, 5)

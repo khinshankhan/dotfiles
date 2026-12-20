@@ -183,6 +183,33 @@ func (v *viewerModel) jumpUser(dir, height int) {
 	}
 }
 
+// jumpMessage moves to the next (dir 1) or previous (dir -1) place a message
+// starts. A folded run counts as one message, and tool output belongs to
+// its call. Going back from the middle of a message finds its start first.
+func (v *viewerModel) jumpMessage(dir, height int) {
+	for n := v.top + dir; n >= 0 && n < len(v.lines); n += dir {
+		if v.startsMessage(n) {
+			v.top = n
+			v.clamp(height)
+			return
+		}
+	}
+}
+
+// startsMessage is whether line n is the first line of a message.
+func (v viewerModel) startsMessage(n int) bool {
+	msg := v.lines[n].Msg
+	if msg < 0 || v.msgs[msg].Kind == session.KindToolResult {
+		return false
+	}
+	for p := n - 1; p >= 0; p-- {
+		if v.lines[p].Msg >= 0 {
+			return v.lines[p].Msg != msg
+		}
+	}
+	return true
+}
+
 // update handles a key. It returns a status message for the footer and
 // whether the viewer should close.
 func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cmd tea.Cmd, back bool) {
@@ -268,6 +295,10 @@ func (v *viewerModel) update(msg tea.KeyPressMsg, height int) (status string, cm
 		v.jumpUser(1, height)
 	case "[":
 		v.jumpUser(-1, height)
+	case "}":
+		v.jumpMessage(1, height)
+	case "{":
+		v.jumpMessage(-1, height)
 	case "t":
 		anchor := v.messageAtTop()
 		v.disp.Tools = (v.disp.Tools + 1) % render.ToolModes

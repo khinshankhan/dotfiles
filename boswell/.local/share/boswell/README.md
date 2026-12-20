@@ -46,6 +46,7 @@ In an open transcript:
 | ------------- | --------------------------------------------------- |
 | `j` `k` `space` `b` | scroll                                        |
 | `[` `]`       | previous and next prompt of yours                   |
+| `{` `}`       | previous and next message: a prompt, a reply, a run of calls |
 | `/`           | search the transcript; `n` and `N` step through     |
 | `tab` `shift-tab` | select the next or previous folded run or call  |
 | `e` `enter`   | open or fold the selected run or call (or click it) |
