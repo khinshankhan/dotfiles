@@ -181,7 +181,12 @@ func TestSelectionKeepsItsPlaceWhenItsSessionCloses(t *testing.T) {
 			m := testModel(80, 18)
 			m.list.openOnly = true
 			m.list.live = open(0, 1, 2, 3, 4)
-			m.list.setSessions(manySessions(6))
+			// Claude's, and last written long ago, so only live says which are open.
+			infos := manySessions(6)
+			for i := range infos {
+				infos[i].Source, infos[i].Modified = session.Claude, time.Now().Add(-time.Hour)
+			}
+			m.list.setSessions(infos)
 			m.list.move(tt.cursor)
 			next, _ := m.Update(liveMsg{live: tt.live})
 			got, _ := next.(model).list.selected()
