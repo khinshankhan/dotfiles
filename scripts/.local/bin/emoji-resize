@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Turn an image into a chat emoji (Slack, Discord, etc): trim empty margins,
+# pad to a square with a transparent background, scale to 128x128, and check
+# the file size. The 128 KB cap is Slack's; Discord allows 256 KB, so a file
+# that passes here is fine for both.
+#
+# Usage: emoji-resize <input-image> [output.png]
+# Default output: <input-name>-emoji.png next to the input.
+set -euo pipefail
+
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: emoji-resize <input-image> [output.png]" >&2
+  exit 2
+fi
+
+in="$1"
+if [[ ! -f "$in" ]]; then
+  echo "emoji-resize: no such file: $in" >&2
+  exit 1
+fi
+
+out="${2:-${in%.*}-emoji.png}"
+
+magick "$in" \
+  -trim +repage \
+  -background none -gravity center \
+  -extent "%[fx:max(w,h)]x%[fx:max(w,h)]" \
+  -filter Lanczos -resize 128x128 \
+  -unsharp 0x0.5 \
+  "$out"
+
+bytes=$(wc -c < "$out" | tr -d ' ')
+echo "wrote $out (128x128, ${bytes} bytes)"
+if (( bytes > 131072 )); then
+  echo "warning: over 128 KB (Slack's limit; Discord allows 256 KB). Try: magick $out -strip -colors 128 $out" >&2
+  exit 1
+fi
