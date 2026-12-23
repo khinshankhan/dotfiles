@@ -26,6 +26,7 @@ tilix                                          # tiling terminal, gtk flavored
 
 # desktop bits
 nitrogen                                       # feh with a mouse for the wallpaper
+handy-bin                                      # talk, and it types
 simplescreenrecorder                           # captures the screen, name says the rest
 
 # gaming

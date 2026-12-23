@@ -463,3 +463,9 @@ exec --no-startup-id blueman-applet
 
 # exec_always --no-startup-id ff-theme-util
 # exec_always --no-startup-id fix_xcursor
+
+# handy voice dictation
+exec --no-startup-id env WEBKIT_DISABLE_DMABUF_RENDERER=1 handy --start-hidden
+bindsym $mod+grave exec --no-startup-id handy --toggle-transcription
+for_window [class="Handy" title="^Recording$"] floating enable, border pixel 0, sticky enable
+no_focus [class="Handy" title="^Recording$"]

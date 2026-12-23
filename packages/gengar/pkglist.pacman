@@ -45,6 +45,7 @@ picom                                          # shadows and fades, so it doesn'
 polybar                                        # a status bar that went to design school
 rofi                                           # spotlight after a glow-up
 dmenu                                          # rofi's minimalist ancestor
+xdotool                                        # types for handy, one fake keypress at a time
 dunst                                          # notifications that don't nag
 feh                                            # sets wallpaper, views images, asks nothing
 flameshot                                      # screenshots with an annotation habit
