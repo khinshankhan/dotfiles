@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fast-forward every dotfiles repo on this machine (extra args go to git pull).
+set -euo pipefail
+
+shopt -s nullglob
+failed=0
+for d in "$HOME"/dotfiles* "$HOME"/.dotfiles*; do
+    [ -d "$d/.git" ] || continue
+    printf '== %s\n' "$d"
+    git -C "$d" pull --ff-only "$@" || failed=1
+done
+exit "$failed"

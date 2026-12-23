@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fast-forward the dotfiles repo you're in (extra args go to git pull).
+set -euo pipefail
+
+# $DOTFILES falls back to ~/dotfiles outside any repo, so check we're really in it.
+case "$PWD/" in
+    "$DOTFILES"/*) ;;
+    *) echo "dottie pull: not inside a dotfiles repo (try 'dottie all pull')" >&2; exit 1 ;;
+esac
+
+printf '== %s\n' "$DOTFILES"
+exec git -C "$DOTFILES" pull --ff-only "$@"
