@@ -124,3 +124,7 @@ render/        lay messages out as rows of text (markdown, wrapping, folds)
 tui/           the Bubble Tea browser and viewer
 cli/           ls, search and cat, with JSON output
 ```
+
+## License
+
+Apache-2.0. See [LICENSE](./LICENSE). If applicable, see [NOTICE](./NOTICE).
