@@ -27,8 +27,9 @@
 #   send [-n] <id> <text>
 #                  type text into that block and press Enter (-n: no Enter).
 #                  Works anywhere
-#   ls             list every terminal block in every session as id, then
-#                  session:tab, tab-separated. Works anywhere
+#   key <id> <key>...
+#                  press keys in that block, eg enter, esc or ctrl+c. Works
+#                  anywhere
 #   ls             list every terminal block in every session as id, then
 #                  session:tab, tab-separated. Works anywhere
 #   close <id>     close that block, and its session if it was the last one.
@@ -73,12 +74,12 @@ if [ "${1:-}" = ls ]; then
   exit 0
 fi
 
-# focus, capture, send and close need no pane of our own: they run from anywhere, eg a
+# focus, capture, send, key and close need no pane of our own: they run from anywhere, eg a
 # notification click or a coordinator driving a worker. Rex only resolves a
 # block inside the session it is told about (the current one by default), so
 # find the block's session first.
 case "${1:-}" in
-  focus | capture | send | close)
+  focus | capture | send | key | close)
     action="$1"
     shift
     submit=(--submit)
@@ -98,6 +99,11 @@ case "${1:-}" in
     done
     [ -n "$block_session" ] || exit 1
     case "$action" in
+      key)
+        [ -n "${2:-}" ] || exit 1
+        rex send-key -s "$block_session" -b "$target" "${@:2}" >/dev/null 2>&1
+        exit
+        ;;
       close)
         rex block close -s "$block_session" "$target" >/dev/null 2>&1 || exit 1
         # Rex keeps a session whose last block closed, empty; tmux and herdr

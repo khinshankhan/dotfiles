@@ -28,6 +28,9 @@
 #   send [-n] <id> <text>
 #                  type text into that pane and press Enter, so a command or
 #                  prompt runs; -n types it without Enter. Works from anywhere
+#   key <id> <key>...
+#                  press keys in that pane, eg enter, esc or ctrl+c. Works from
+#                  anywhere; rex and herdr only
 #   launch         run a command in a new tab/window; see muxloc launch --help
 #
 #   close <id>     close that pane; a tab or window whose last pane it was goes
@@ -88,11 +91,11 @@ backends() {
 
 get() { "muxloc-$mux" "$@" 2>/dev/null; }
 
-# focus, capture, send and close act on a pane named by id and run from anywhere, so
+# focus, capture, send, key and close act on a pane named by id and run from anywhere, so
 # they can't detect a backend from the environment; the id names its
 # multiplexer instead ("<mux>:<backend id>").
 case "${1:-}" in
-  focus | capture | send | close)
+  focus | capture | send | key | close)
     action="$1"
     shift
     flags=()

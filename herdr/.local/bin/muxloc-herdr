@@ -25,6 +25,9 @@
 #   send [-n] <id> <text>
 #                  type text into that pane and press Enter (-n: no Enter).
 #                  Works outside herdr too
+#   key <id> <key>...
+#                  press keys in that pane, eg enter, esc or ctrl+c. Works
+#                  outside herdr too
 #   ls             list every pane as id, then workspace:tab, tab-separated.
 #                  Works outside herdr too
 #   close <id>     close that pane. Works outside herdr too
@@ -82,6 +85,12 @@ fi
 if [ "${1:-}" = capture ]; then
   [ -n "${2:-}" ] && have herdr || exit 1
   herdr pane read "$2" --source recent ${3:+--lines "$3"} 2>/dev/null
+  exit
+fi
+
+if [ "${1:-}" = key ]; then
+  [ -n "${2:-}" ] && [ -n "${3:-}" ] && have herdr || exit 1
+  herdr pane send-keys "${@:2}" >/dev/null 2>&1
   exit
 fi
 
