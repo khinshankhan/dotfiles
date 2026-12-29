@@ -31,6 +31,9 @@
 #   key <id> <key>...
 #                  press keys in that pane, eg enter, esc or ctrl+c. Works from
 #                  anywhere; rex and herdr only
+#   status <id>    print what the coding agent in that pane is doing: working,
+#                  idle, blocked (waiting on a person) or unknown. Works from
+#                  anywhere; rex and herdr only
 #   launch         run a command in a new tab/window; see muxloc launch --help
 #
 #   close <id>     close that pane; a tab or window whose last pane it was goes
@@ -91,11 +94,11 @@ backends() {
 
 get() { "muxloc-$mux" "$@" 2>/dev/null; }
 
-# focus, capture, send, key and close act on a pane named by id and run from anywhere, so
+# focus, capture, send, key, status and close act on a pane named by id and run from anywhere, so
 # they can't detect a backend from the environment; the id names its
 # multiplexer instead ("<mux>:<backend id>").
 case "${1:-}" in
-  focus | capture | send | key | close)
+  focus | capture | send | key | status | close)
     action="$1"
     shift
     flags=()

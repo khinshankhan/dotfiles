@@ -28,6 +28,8 @@
 #   key <id> <key>...
 #                  press keys in that pane, eg enter, esc or ctrl+c. Works
 #                  outside herdr too
+#   status <id>    working, idle, blocked or unknown, for the agent in that
+#                  pane, as herdr detects it. Works outside herdr too
 #   ls             list every pane as id, then workspace:tab, tab-separated.
 #                  Works outside herdr too
 #   close <id>     close that pane. Works outside herdr too
@@ -91,6 +93,19 @@ fi
 if [ "${1:-}" = key ]; then
   [ -n "${2:-}" ] && [ -n "${3:-}" ] && have herdr || exit 1
   herdr pane send-keys "${@:2}" >/dev/null 2>&1
+  exit
+fi
+
+if [ "${1:-}" = status ]; then
+  [ -n "${2:-}" ] && have herdr && have jq || exit 1
+  json="$(herdr pane get "$2" 2>/dev/null)" || exit 1
+  # herdr's "done" is an idle agent nobody has looked at yet.
+  case "$(jq -r '.result.pane.agent_status // empty' <<<"$json")" in
+    working) echo working ;;
+    idle | done) echo idle ;;
+    blocked) echo blocked ;;
+    *) echo unknown ;;
+  esac
   exit
 fi
 

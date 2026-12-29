@@ -30,6 +30,9 @@
 #   key <id> <key>...
 #                  press keys in that block, eg enter, esc or ctrl+c. Works
 #                  anywhere
+#   status <id>    working, idle, blocked or unknown, for the agent in that
+#                  block. Only Claude is read, from its session file; anything
+#                  else is unknown. Works anywhere
 #   ls             list every terminal block in every session as id, then
 #                  session:tab, tab-separated. Works anywhere
 #   close <id>     close that block, and its session if it was the last one.
@@ -74,12 +77,12 @@ if [ "${1:-}" = ls ]; then
   exit 0
 fi
 
-# focus, capture, send, key and close need no pane of our own: they run from anywhere, eg a
+# focus, capture, send, key, status and close need no pane of our own: they run from anywhere, eg a
 # notification click or a coordinator driving a worker. Rex only resolves a
 # block inside the session it is told about (the current one by default), so
 # find the block's session first.
 case "${1:-}" in
-  focus | capture | send | key | close)
+  focus | capture | send | key | status | close)
     action="$1"
     shift
     submit=(--submit)
@@ -103,6 +106,19 @@ case "${1:-}" in
         [ -n "${2:-}" ] || exit 1
         rex send-key -s "$block_session" -b "$target" "${@:2}" >/dev/null 2>&1
         exit
+        ;;
+      status)
+        pid="$(rex block call -s "$block_session" -b "$target" process 2>/dev/null \
+          | jq -r '.foreground.pid // empty')"
+        # Claude writes its state to a file named by its pid. "shell" is a
+        # finished turn with a background command that will wake it.
+        case "$(jq -r '.status // empty' "$HOME/.claude/sessions/$pid.json" 2>/dev/null)" in
+          busy | shell) echo working ;;
+          idle) echo idle ;;
+          waiting) echo blocked ;;
+          *) echo unknown ;;
+        esac
+        exit 0
         ;;
       close)
         rex block close -s "$block_session" "$target" >/dev/null 2>&1 || exit 1
