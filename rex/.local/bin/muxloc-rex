@@ -31,8 +31,9 @@
 #                  press keys in that block, eg enter, esc or ctrl+c. Works
 #                  anywhere
 #   status <id>    working, idle, blocked or unknown, for the agent in that
-#                  block. Only Claude is read, from its session file; anything
-#                  else is unknown. Works anywhere
+#                  block. Claude is read from its session file, Codex from the
+#                  terminal title it sets; anything else is unknown. Works
+#                  anywhere
 #   ls             list every terminal block in every session as id, then
 #                  session:tab, tab-separated. Works anywhere
 #   close <id>     close that block, and its session if it was the last one.
@@ -108,8 +109,20 @@ case "${1:-}" in
         exit
         ;;
       status)
-        pid="$(rex block call -s "$block_session" -b "$target" process 2>/dev/null \
-          | jq -r '.foreground.pid // empty')"
+        read -r pid name < <(rex block call -s "$block_session" -b "$target" process 2>/dev/null \
+          | jq -r '.foreground | "\(.pid // "") \(.name // "")"')
+        # Codex shows its state in the title: a braille spinner while working,
+        # "Action Required" on a prompt. An empty title says nothing yet.
+        if [ "$name" = codex ]; then
+          case "$(rex block call -s "$block_session" -b "$target" title 2>/dev/null \
+            | jq -r '.title // empty')" in
+            "") echo unknown ;;
+            *"Action Required"*) echo blocked ;;
+            *⠋* | *⠙* | *⠹* | *⠸* | *⠼* | *⠴* | *⠦* | *⠧* | *⠇* | *⠏*) echo working ;;
+            *) echo idle ;;
+          esac
+          exit 0
+        fi
         # Claude writes its state to a file named by its pid. "shell" is a
         # finished turn with a background command that will wake it.
         case "$(jq -r '.status // empty' "$HOME/.claude/sessions/$pid.json" 2>/dev/null)" in
