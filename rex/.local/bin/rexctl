@@ -15,14 +15,19 @@
 # not supported, and a pane at a shell prompt has no session.
 set -uo pipefail
 
-# keep the caller's PATH; these are fallbacks for a config action, which runs
-# in the server with almost none
-PATH="$PATH:$HOME/.local/bin:$HOME/.local/share/mise/shims"
-PATH="$PATH:$HOME/Library/pnpm/bin:$HOME/Library/pnpm"
-PATH="$PATH:$HOME/.local/share/pnpm/bin:$HOME/.local/share/pnpm"
-PATH="$PATH:$HOME/.nix-profile/bin:/etc/profiles/per-user/$USER/bin"
+# the caller's PATH first, minus empty and relative entries (those search the
+# current folder), then fallbacks for a config action, which runs in the server
+# with almost none
+inherited=""
+IFS=: read -ra entries <<<"$PATH"
+for entry in ${entries[@]+"${entries[@]}"}; do
+  case "$entry" in /*) inherited="$inherited$entry:" ;; esac
+done
+PATH="$inherited$HOME/.local/bin:$HOME/.nix-profile/bin:/etc/profiles/per-user/$USER/bin"
 PATH="$PATH:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin"
 PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+# NOTE: bash does not export the default it makes up when PATH is unset
+export PATH
 # rex itself lives in the app bundle. Rex puts it on the PATH of terminals it
 # starts (and sets REX_BIN_DIR), but a config action runs in the server, which
 # has neither; the Current link is the same bundle.
