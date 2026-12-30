@@ -12,15 +12,18 @@ command -v jq >/dev/null || die "jq not found"
 resolve_command
 resolve_dir
 
-# Rex runs the command itself, so no shell-startup handoff is needed, and its
-# arguments reach the program unchanged. The command gets the login shell's
-# environment but not ~/.zshrc: --interactive would load the whole interactive
-# config first, which adds about 2.5s before the command starts (tmux takes
-# 0.2s). The cost is a slightly different PATH from an interactive shell: no
-# nvm node, and the nix profile comes later.
+# start the command from the user's shell, so it gets the PATH and environment
+# their startup files set up. arguments stay positional, never parsed as code.
+# NOTE: adds the shell's startup time
+program=("$command_bin" ${command_args[@]+"${command_args[@]}"})
+# shellcheck disable=SC2016
+case "${launch_shell##*/}" in
+  zsh | bash) program=("$launch_shell" -ilc 'exec "$0" "$@"' "${program[@]}") ;;
+esac
+
 if [ "$attach" = none ]; then focus=--focus=false; else focus=--focus=true; fi
 run_args=(--cwd "$dir" "$focus" --)
-run_args+=("$command_bin" ${command_args[@]+"${command_args[@]}"})
+run_args+=("${program[@]}")
 
 session_id=""
 if [ -n "$workspace" ]; then
@@ -39,7 +42,7 @@ if [ -n "$workspace" ] && [ -z "$session_id" ]; then
   # A new session already has a window; launch there.
   new_args=(new "$workspace" --cwd "$dir")
   if [ -n "$label" ]; then new_args+=(--window "$label"); fi
-  created="$(rex "${new_args[@]}" --json -- "$command_bin" ${command_args[@]+"${command_args[@]}"})"
+  created="$(rex "${new_args[@]}" --json -- "${program[@]}")"
   block="$(printf '%s' "$created" | jq -er '.initial_windows[0].block_ids[0]')"
 else
   win_args=(window new)
