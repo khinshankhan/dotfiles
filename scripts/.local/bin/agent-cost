@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# agent-cost -- what Claude Code sessions cost, and why. See --help.
+#
+# The Go source is in ~/.local/share/agent-cost. This builds it on the first
+# run and after the source changes, then runs the build.
+
+set -euo pipefail
+
+src="$(dirname "$(realpath "$0")")/../share/agent-cost"
+bin="${XDG_CACHE_HOME:-$HOME/.cache}/agent-cost/agent-cost"
+
+if [ ! -x "$bin" ] || [ -n "$(find "$src" -newer "$bin" -print -quit)" ]; then
+  command -v go >/dev/null || { echo "agent-cost: needs go to build" >&2; exit 1; }
+  mkdir -p "${bin%/*}"
+  go -C "$src" build -o "$bin.$$" .
+  mv -f "$bin.$$" "$bin"
+fi
+exec "$bin" "$@"
