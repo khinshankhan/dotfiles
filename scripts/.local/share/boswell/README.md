@@ -4,7 +4,7 @@ Browse and search your old Claude Code, Codex, pi and Antigravity (`agy`)
 sessions from one terminal UI.
 
 ```
-dottie install boswell   # from the dotfiles; the first run builds it
+dottie install scripts   # from the dotfiles; the first run builds it
 boswell                  # open the browser
 ```
 
