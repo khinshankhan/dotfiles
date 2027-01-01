@@ -1,4 +1,4 @@
-module github.com/khinshankhan/boswell
+module boswell
 
 go 1.26.5
 

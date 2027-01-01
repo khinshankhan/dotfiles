@@ -4,9 +4,9 @@ import (
 	"os"
 	"strings"
 
+	"boswell/session"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/khinshankhan/boswell/session"
 )
 
 var (

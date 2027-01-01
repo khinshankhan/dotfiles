@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/khinshankhan/boswell/cli"
-	"github.com/khinshankhan/boswell/tui"
+	"boswell/cli"
+	"boswell/tui"
 )
 
 func main() {

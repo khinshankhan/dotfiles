@@ -5,7 +5,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/khinshankhan/boswell/session"
+	"boswell/session"
 )
 
 // sessionJSON is one session as a script sees it.

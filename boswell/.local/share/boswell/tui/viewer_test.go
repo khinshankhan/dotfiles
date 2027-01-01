@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"boswell/render"
+	"boswell/session"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/khinshankhan/boswell/render"
-	"github.com/khinshankhan/boswell/session"
 )
 
 func testMessages() []session.Message {

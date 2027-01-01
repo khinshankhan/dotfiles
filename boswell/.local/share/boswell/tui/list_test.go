@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"boswell/session"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/khinshankhan/boswell/session"
 )
 
 func testList() listModel {

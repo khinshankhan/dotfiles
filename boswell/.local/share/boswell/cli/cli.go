@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/khinshankhan/boswell/render"
-	"github.com/khinshankhan/boswell/session"
+	"boswell/render"
+	"boswell/session"
 )
 
 const Usage = `boswell browses and searches old Claude Code, Codex, pi and Antigravity sessions.

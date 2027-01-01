@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/khinshankhan/boswell/session"
+	"boswell/session"
 )
 
 func TestResolveSessionByIDPrefixAndPath(t *testing.T) {

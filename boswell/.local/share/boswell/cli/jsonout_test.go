@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khinshankhan/boswell/session"
+	"boswell/session"
 )
 
 func TestSessionJSONCarriesIDStateAndResume(t *testing.T) {

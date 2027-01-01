@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"boswell/session"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/khinshankhan/boswell/session"
 )
 
 // model is the root of the TUI. It owns the window size and decides which

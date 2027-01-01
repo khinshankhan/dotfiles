@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"boswell/session"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/khinshankhan/boswell/session"
 )
 
 // ToolMode is how much of each tool call the transcript shows.

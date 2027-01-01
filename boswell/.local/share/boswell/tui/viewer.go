@@ -5,11 +5,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"boswell/render"
+	"boswell/session"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/khinshankhan/boswell/render"
-	"github.com/khinshankhan/boswell/session"
 )
 
 // viewerModel shows one session as a scrollable transcript.

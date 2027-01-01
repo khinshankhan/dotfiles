@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/khinshankhan/boswell/session"
+	"boswell/session"
 )
 
 // openImages writes a message's images to a temp directory and hands them

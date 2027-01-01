@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/khinshankhan/boswell/session"
+	"boswell/session"
 )
 
 // minIDPrefix keeps a short prefix from matching sessions by accident.

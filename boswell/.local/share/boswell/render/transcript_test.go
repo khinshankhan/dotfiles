@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khinshankhan/boswell/session"
+	"boswell/session"
 )
 
 func TestInlineStripsMarkersAndKeepsSpans(t *testing.T) {
