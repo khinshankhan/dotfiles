@@ -106,10 +106,10 @@ rex.action{
   run = rexctl("id"),
 }
 rex.action{
-  name = "copy_claude_session",
-  title = "Copy Claude Session ID",
+  name = "copy_agent_session",
+  title = "Copy Agent Session ID",
   run = rexctl("session"),
 }
 
 rex.bind("ctrl+shift+i", "copy_pane_id")
-rex.bind("ctrl+shift+y", "copy_claude_session")
+rex.bind("ctrl+shift+y", "copy_agent_session")

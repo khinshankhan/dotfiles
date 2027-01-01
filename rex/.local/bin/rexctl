@@ -3,17 +3,19 @@
 #
 # Usage: rexctl launch [options]      run a command in a new window (see launch --help)
 #        rexctl id [-c|--copy]        this pane's block id
-#        rexctl session [-c|--copy]   this pane's Claude session id
+#        rexctl session [-c|--copy]   this pane's Claude or Codex session id
 #
 # The pane is the one named by REX_BLOCK, which Rex sets in every terminal. A
 # Rex key binding has no terminal, so the binding passes REX_BLOCK itself.
 # With -c the value goes to the clipboard (pbcopy) and a macOS notification
 # confirms it, since a key binding has nowhere to print.
 #
-# session finds Claude through the pane's foreground process: Claude writes
-# ~/.claude/sessions/<pid>.json for each running instance. Other agents are
-# not supported, and a pane at a shell prompt has no session. A pane that is not
-# on this machine is looked up on each host in `rex hosts`.
+# session finds the agent through the pane's foreground process. Claude writes
+# ~/.claude/sessions/<pid>.json for each running instance. Codex runs threads in
+# a shared daemon, so its id is read from the pane title (needs "thread-id" in
+# tui.terminal_title in ~/.codex/config.toml) and completed from the names in
+# ~/.codex/thread-writer-locks. A pane at a shell prompt has no session. A pane
+# that is not on this machine is looked up on each host in `rex hosts`.
 set -uo pipefail
 
 # the caller's PATH first, minus empty and relative entries (those search the
@@ -93,30 +95,61 @@ rex_on() {
 command -v rex >/dev/null && command -v jq >/dev/null || fail "needs rex and jq"
 [ -n "${REX_BLOCK:-}" ] || fail "not in a Rex pane"
 
+# set value to the Claude session id of process $2 on host $1
+claude_session() {
+  local json tmp
+  if [ -z "$1" ]; then
+    json="$(cat "$HOME/.claude/sessions/$2.json" 2>/dev/null)"
+  else
+    tmp="$(mktemp -d)" || fail "mktemp failed"
+    rex_on "$1" cp ":.claude/sessions/$2.json" "$tmp/session.json" >/dev/null 2>&1
+    json="$(cat "$tmp/session.json" 2>/dev/null)"
+    rm -rf "$tmp"
+  fi
+  value="$(printf '%s' "$json" | jq -r '.sessionId // empty')"
+  [ -n "$value" ] || fail "no Claude session in this pane"
+}
+
+# set value to the Codex thread id shown in this pane's title on host $1
+codex_session() {
+  local prefix tmp="" dir="$HOME/.codex/thread-writer-locks"
+  # Codex cuts the id short, so take what is there of the last one
+  prefix="$(rex_on "$1" block call -b "$REX_BLOCK" title 2>/dev/null | jq -r '.title // empty' \
+    | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]+' | tail -n 1)"
+  [ -n "$prefix" ] || fail "no thread id in the Codex title, restart Codex"
+  if [ -n "$1" ]; then
+    tmp="$(mktemp -d)" || fail "mktemp failed"
+    rex_on "$1" cp -r ":.codex/thread-writer-locks" "$tmp/locks" >/dev/null 2>&1
+    dir="$tmp/locks"
+  fi
+  local matches=("$dir/$prefix"*.lock)
+  [ -n "$tmp" ] && rm -rf "$tmp"
+  [ "${#matches[@]}" -eq 1 ] && [[ "${matches[0]}" != *'*'* ]] \
+    || fail "cannot tell which Codex thread this is"
+  value="${matches[0]##*/}"
+  value="${value%.lock}"
+}
+
 case "$cmd" in
   id)
     value="$REX_BLOCK" what="pane id"
     ;;
   session)
     # "" is this machine; a pane shown from another host is only known there
-    pid="" host=""
+    pid="" name="" host=""
     while IFS= read -r host; do
-      pid="$(rex_on "$host" block call -b "$REX_BLOCK" process 2>/dev/null \
-        | jq -r '.foreground.pid // empty')"
+      read -r pid name < <(rex_on "$host" block call -b "$REX_BLOCK" process 2>/dev/null \
+        | jq -r '.foreground | "\(.pid // "") \(.name // "")"')
       [ -n "$pid" ] && break
     done < <(echo; rex hosts list --json 2>/dev/null | jq -r '.hosts[].host.label')
     [ -n "$pid" ] || fail "no foreground process in this pane"
-    if [ -z "$host" ]; then
-      json="$(cat "$HOME/.claude/sessions/$pid.json" 2>/dev/null)"
+    if [ "$name" = codex ]; then
+      codex_session "$host"
+      what="Codex session id"
     else
-      tmp="$(mktemp -d)" || fail "mktemp failed"
-      rex_on "$host" cp ":.claude/sessions/$pid.json" "$tmp/session.json" >/dev/null 2>&1
-      json="$(cat "$tmp/session.json" 2>/dev/null)"
-      rm -rf "$tmp"
+      claude_session "$host" "$pid"
+      what="Claude session id"
     fi
-    value="$(printf '%s' "$json" | jq -r '.sessionId // empty')"
-    [ -n "$value" ] || fail "no Claude session in this pane"
-    what="Claude session id"
     ;;
 esac
 
