@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# boswell -- browse and search old agent sessions. See ~/.local/share/boswell.
+#
+# Builds the Go source there on the first run and after it changes, then runs
+# the build. If a change doesn't build, the last one that did still runs.
+
+set -euo pipefail
+
+src="$(dirname "$(realpath "$0")")/../share/boswell"
+bin="${XDG_CACHE_HOME:-$HOME/.cache}/boswell/boswell"
+
+if [ ! -x "$bin" ] || [ -n "$(find "$src" -newer "$bin" -print -quit)" ]; then
+  mkdir -p "${bin%/*}"
+  if CGO_ENABLED=0 go -C "$src" build -o "$bin.$$" ./cmd/boswell; then
+    mv -f "$bin.$$" "$bin"
+  elif [ -x "$bin" ]; then
+    echo "boswell: build failed, running the last good one" >&2
+  else
+    echo "boswell: build failed" >&2
+    exit 1
+  fi
+fi
+exec "$bin" "$@"

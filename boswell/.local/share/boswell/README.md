@@ -4,8 +4,8 @@ Browse and search your old Claude Code, Codex, pi and Antigravity (`agy`)
 sessions from one terminal UI.
 
 ```
-make install      # puts boswell in ~/.local/bin (PREFIX=... to change)
-boswell           # open the browser
+dottie install boswell   # from the dotfiles; the first run builds it
+boswell                  # open the browser
 ```
 
 Sessions are read in place from each agent's own log directory
@@ -124,7 +124,3 @@ render/        lay messages out as rows of text (markdown, wrapping, folds)
 tui/           the Bubble Tea browser and viewer
 cli/           ls, search and cat, with JSON output
 ```
-
-## License
-
-Apache-2.0. See [LICENSE](./LICENSE). If applicable, see [NOTICE](./NOTICE).

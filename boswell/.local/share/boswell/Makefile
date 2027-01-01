@@ -18,7 +18,6 @@ export CGO_ENABLED := 0
 
 # VARIABLES
 GOSERVICES = $(sort $(notdir $(realpath $(dir $(wildcard ./cmd/*/main.go)))))
-PREFIX ?= $(HOME)/.local
 
 .PHONY: $(GOSERVICES)
 
@@ -40,12 +39,6 @@ ARGS ?=
 .PHONY: run
 run: boswell
 	./bin/boswell $(ARGS)
-
-# copy the binaries into $(PREFIX)/bin
-.PHONY: install
-install: build
-	mkdir -p $(PREFIX)/bin
-	for s in $(GOSERVICES); do install -m 0755 bin/$$s $(PREFIX)/bin/$$s; done
 
 .PHONY: test
 test:
