@@ -145,7 +145,10 @@ lists=()
 shopt -s nullglob
 for repo in "$HOME"/dotfiles* "$HOME"/.dotfiles*; do
     manifest="$repo/packages/$machine/dotfiles.list"
-    [ -f "$manifest" ] || continue
+    if [ ! -f "$manifest" ]; then
+        [ -d "$repo" ] && echo "skipping ~${repo#"$HOME"}: no packages/$machine/dotfiles.list"
+        continue
+    fi
     list=()
     while IFS= read -r line || [ -n "$line" ]; do
         line="${line%%#*}"
