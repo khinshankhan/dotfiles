@@ -3,6 +3,7 @@
   "respectGitignore": true,
   "cleanupPeriodDays": 45,
   "env": {
+    "CLAUDE_CODE_SHELL": "bash",
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
   },
   "attribution": {
